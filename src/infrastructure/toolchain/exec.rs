@@ -17,7 +17,6 @@ pub const CAPTURE_LIMIT: usize = 1 << 20;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 
-/// How long to wait for a pipe to reach end-of-file after the child is gone.
 const DRAIN_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Default)]
@@ -68,12 +67,6 @@ pub struct BuildRun {
     pub status: BuildStatus,
     /// Executed steps, in order. The last one is the step that failed or was cancelled.
     pub steps: Vec<StepOutput>,
-}
-
-impl BuildRun {
-    pub fn succeeded(&self) -> bool {
-        self.status == BuildStatus::Succeeded
-    }
 }
 
 /// Runs every step until one fails or the build is cancelled.
@@ -205,28 +198,28 @@ fn read_pipe(mut pipe: impl Read + Send + 'static) -> Arc<Mutex<Capture>> {
             match pipe.read(&mut chunk) {
                 Ok(0) => break,
                 Ok(read) => {
-                    if let Ok(mut capture) = writer.lock() {
-                        let room = CAPTURE_LIMIT.saturating_sub(capture.buffer.len());
-                        let take = read.min(room);
-                        capture.buffer.extend_from_slice(&chunk[..take]);
-                        if take < read {
-                            capture.truncated = true;
-                        }
+                    let mut capture = writer
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    let room = CAPTURE_LIMIT.saturating_sub(capture.buffer.len());
+                    let take = read.min(room);
+                    capture.buffer.extend_from_slice(&chunk[..take]);
+                    if take < read {
+                        capture.truncated = true;
                     }
                 }
                 Err(_) => break,
             }
         }
-        if let Ok(mut capture) = writer.lock() {
-            capture.finished = true;
-        }
+        writer
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .finished = true;
     });
 
     capture
 }
 
-/// Takes what was captured, waiting briefly for end-of-file.
-///
 /// shortcut: on Windows, killing a child does not kill its children, and a grandchild keeps the
 /// inherited pipe open. The reader is therefore detached after the drain window instead of
 /// joined, so a cancelled build returns promptly. Upgrade to a job object when the compiler's
@@ -236,17 +229,17 @@ fn drain(capture: &Arc<Mutex<Capture>>) -> String {
     loop {
         let finished = capture
             .lock()
-            .map(|capture| capture.finished)
-            .unwrap_or(true);
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .finished;
         if finished || Instant::now() >= deadline {
             break;
         }
         std::thread::sleep(Duration::from_millis(5));
     }
 
-    let Ok(capture) = capture.lock() else {
-        return String::new();
-    };
+    let capture = capture
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut text = String::from_utf8_lossy(&capture.buffer).into_owned();
     if capture.truncated {
         text.push_str("\n[output truncated by AveLoop]");

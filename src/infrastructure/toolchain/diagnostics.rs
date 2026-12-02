@@ -1,9 +1,6 @@
-//! Compiler diagnostics and the phase a failure belongs to.
-//!
-//! Diagnostics are parsed from the captured output, not from a protocol: the same text the user
-//! sees in the console is what gets a source location. The phase type lives here because the
-//! first phase, build, is produced here; the launch task reuses it so a build failure can never
-//! be reported as a runtime one.
+//! Compiler diagnostics, parsed from the captured output so the console and the diagnostic list
+//! can never disagree. The phase type lives here because the first phase, build, is produced
+//! here; launching reuses it rather than reporting every failure as a build failure.
 
 use std::path::PathBuf;
 use std::process::ExitStatus;
@@ -33,7 +30,6 @@ pub struct Diagnostic {
     pub message: String,
 }
 
-/// Which phase of running a target failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     Build,
@@ -74,7 +70,6 @@ impl Failure {
         })
     }
 
-    /// The executable could not be started, so nothing ran.
     pub fn from_launch(error: &std::io::Error) -> Self {
         Self {
             phase: Phase::Launch,
@@ -83,7 +78,7 @@ impl Failure {
         }
     }
 
-    /// The program ran and then failed. `None` for a normal exit.
+    /// `None` for a normal exit.
     pub fn from_runtime(status: ExitStatus) -> Option<Self> {
         if status.success() {
             return None;
@@ -100,7 +95,7 @@ impl Failure {
     }
 }
 
-/// Every diagnostic the executed steps reported, in step order.
+/// In step order, stderr then stdout per step.
 pub fn collect(run: &BuildRun) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for step in &run.steps {
@@ -114,7 +109,6 @@ pub fn collect(run: &BuildRun) -> Vec<Diagnostic> {
     diagnostics
 }
 
-/// Parses one line of compiler or linker output. Lines that carry no diagnostic yield nothing.
 pub fn parse_line(line: &str) -> Option<Diagnostic> {
     parse_msvc(line)
         .or_else(|| parse_gnu(line))
