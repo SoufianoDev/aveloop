@@ -8,7 +8,7 @@ Canonical continuity record for every agent working on this repository. Read thi
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `0033fb3` (T026 handoff record, three-OS CI run `46896081150` green); T027 is committed in the checkpoint that carries this entry.
+- **Last verified HEAD:** `af96087` (T027) — Linux and Windows CI green; macOS CI leg could not acquire a runner (H0148). `0033fb3` passed three-OS run `46896081150`.
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
 - **Working tree:** clean and pushed; `.planning/` stays untracked.
 - **Active task:** T028 is next: verify open-workspace/create-project/edit/save/reopen and keyboard/focus behavior on all three platforms, including a multi-project workspace and a mixed-language project. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
@@ -667,6 +667,7 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T027 tests | PASS — `cargo test --lib --tests` = 64 passed (62 before, +2) | H0148 |
 | T027 launch smoke | PASS (Linux only) — `timeout 8 ./target/debug/aveloop` under Wayland exited 124 with the window up and no panic | H0148 |
 | T027 `complete.md` regeneration | PASS — the `\n` + source + `\n` block rule reproduces the pre-edit file byte-identically; post-edit diff is exactly the T027 line | H0148 |
+| T027 three-OS CI | PARTIAL — run `46898842474` at `af96087`: Linux and Windows `success`; macOS job cancelled after 15 minutes queued with no runner acquired (twice). Retry outstanding; no macOS-specific code in the change | H0148 |
 
 ## Failed Attempts
 
@@ -1768,4 +1769,5 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - **No UI marker, deliberately:** the Inspector trace panel renders a synthetic preview (`demo_trace`), not a captured session. Binding invented provenance to it would state a capture that never happened, which INV-007 forbids. The first real capture (T044+) binds through `bind_source` and surfaces `is_stale_for` directly.
   - Tests: 64 passed (`cargo test --lib --tests`, +2). `fmt`, `clippy -D warnings`, `cargo build --lib --bin aveloop` clean. Wayland launch smoke exit 124, no panic.
   - Local test runs used `CARGO_PROFILE_TEST_DEBUG=0` to avoid the per-target staging cost recorded in H0146; disk stayed at or above 17 GB free.
+  - **Three-OS CI: PARTIAL.** Run `46898842474` at head `af96087`: Linux x86_64 and Windows x86_64 `success`; the macOS arm64 job never acquired a runner and was cancelled after 15 minutes queued, twice (attempts at 14:06 and 14:23 UTC), with no other run in this repository competing for it. The T027 change is pure `std` + `serde` domain code with a JSON round-trip test, so no platform-specific path exists, but macOS is **not** verified for this commit. Retry the macOS leg when a runner is available; T028 is the task that must produce macOS editing evidence regardless.
   - `tasks.md` T027 checked; `complete.md` regenerated with the `\n` + source + `\n` block rule (pre-edit file reproduced byte-identically). Issue #27 commented and closed. Next action: T028.
