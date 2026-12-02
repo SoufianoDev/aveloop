@@ -724,9 +724,9 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T033 disclosure | PASS — the Console region shows the local-execution disclosure and an "I understand" action until consent is granted, then keeps a one-line reminder | H0161 |
 | T033 wording | PASS — the disclosure states local execution, the user's OS permissions, and that Alpha is not a sandbox | H0161 |
 | T033 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 114 tests (+3) | H0161 |
-| T034 real C17 and C++20 builds | PENDING (second attempt) — `a_real_c17_build_produces_a_runnable_binary` and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` now run on every platform; Windows only finds a compiler once the MSVC step has run | H0163 |
+| T034 real C17 and C++20 builds | PASS on Linux and Windows — `a_real_c17_build_produces_a_runnable_binary` and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` now run on every platform; Windows only finds a compiler once the MSVC step has run | H0163 |
 | T034 real failed build | PENDING — `a_real_compile_error_is_a_build_failure_with_a_located_diagnostic`: the compiler's own error must become `Phase::Build` with a `main.c:1` location and no executable left behind | H0163 |
-| T034 three-OS verification | PENDING (second attempt) — run `46955846167` at `866558c` failed on Windows: discovery selected the image's MinGW `gcc.exe` through a `\\?\` verbatim path and it could not find `cc1` (H0164). Linux passed; macOS was cancelled by the runner queue | H0163, H0164 |
+| T034 three-OS verification | PARTIAL — run `46959282194` at `2563d79`: Linux and Windows `success` (Windows green only after the verbatim-path fix, H0164). macOS never ran: six rerun attempts across ~35 minutes were each cancelled after 15 minutes queued with zero steps executed, and the T013 probe at the same head was cancelled the same way. Retry outstanding; no macOS-specific code in this change | H0163, H0164, H0165 |
 | T033 three-OS verification | PASS — CI run `46951001458` at `dba50f0`: Linux, Windows, and macOS all `success` after the macOS job was rerun (runner queue, not code) | H0162 |
 | T032 three-OS verification | PASS — same run: Linux, Windows, and macOS all `success`. The real `cc` diagnostic test is `#[cfg(unix)]`; the parsers and phase mapping are platform-independent and run everywhere | H0160 |
 | T030 three-OS verification | PASS — CI run `46925405753` at `93591fc`: Linux, Windows, and macOS all `success`. Linux and macOS run the real mixed C17/C++20 build (compile, link, execute, `ok 42`); Windows runs the pure plan tests because no compiler is on `PATH` there | H0157 |
@@ -1980,3 +1980,9 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - **Tests:** three unit tests for the stripping rule (drive path, verbatim UNC, ordinary path unchanged). 118 tests total.
   - **Known gap:** on the GitHub Windows runner `gcc.exe` is found before `cl.exe`, so the verified Windows toolchain is MinGW-w64, not MSVC. MSVC plan construction stays synthetic-only until a `CC`/`CXX` override run exercises it.
   - Next action: push and watch the three-OS leg again.
+
+- [H0165] [2026-12-02] [VERIFIED-FACT] T034 is verified on Linux and Windows; the macOS leg is blocked by runner availability, not by code.
+  - Evidence: CI run `46959282194` at `2563d79` — Linux x86_64 and Windows x86_64 `success` with 118 tests, including all three real-build tests (C17 build and run, mixed C17/C++20 build and run, real failed build with a located `main.c:1` diagnostic and no leftover executable).
+  - macOS: the job was created at 20:20:27Z and cancelled at 20:35:28Z with `steps: []` — no runner was ever assigned. `gh run rerun --failed` was issued six times over ~35 minutes; every attempt was cancelled the same way. The T013 probe dispatched at the same head was cancelled identically, so the account's macOS runner pool is exhausted rather than the job being unhealthy.
+  - Consequence: T034 stays unchecked in `tasks.md` and Issue #34 stays open. It will close on the first run that gets a macOS runner, since the committed tests are platform-independent and the verbatim-path fix is Windows-only code.
+  - Next action: start T035 (debugger session lifecycle) with a DAP-only transport, per user decision.
