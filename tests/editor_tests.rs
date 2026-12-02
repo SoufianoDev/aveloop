@@ -126,6 +126,11 @@ fn editor_opens_edits_saves_and_tracks_unsaved_changes(cx: &mut TestAppContext) 
             assert_eq!(workspace.editor().read(cx).value().to_string(), SOURCE);
             assert_eq!(workspace.document_path(), Some(source_path.as_path()));
             assert!(!workspace.is_dirty(cx));
+            assert_eq!(
+                workspace.editor().read(cx).language_name().as_ref(),
+                "c",
+                "a .c document must select the C grammar"
+            );
         });
 
         let handle = workspace.read_with(cx, |workspace, cx| {
@@ -176,6 +181,22 @@ fn editor_opens_edits_saves_and_tracks_unsaved_changes(cx: &mut TestAppContext) 
             assert_eq!(workspace.document_path(), Some(other_path.as_path()));
         });
         assert_eq!(store.writes.borrow().len(), 2);
+
+        for (name, language) in [("main.cpp", "cpp"), ("main.rs", "")] {
+            let path = PathBuf::from("/project").join(name);
+            store
+                .files
+                .borrow_mut()
+                .insert(path.clone(), SOURCE.to_string());
+            workspace.update(cx, |workspace, cx| workspace.open_path(&path, window, cx));
+            workspace.read_with(cx, |workspace, cx| {
+                assert_eq!(
+                    workspace.editor().read(cx).language_name().as_ref(),
+                    language,
+                    "{name} must select {language:?}"
+                );
+            });
+        }
     })
     .unwrap();
 }
