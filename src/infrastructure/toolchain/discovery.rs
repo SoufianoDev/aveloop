@@ -201,8 +201,22 @@ fn resolve(candidate: &Path) -> Result<PathBuf, String> {
         search_path(candidate)
             .ok_or_else(|| format!("`{}` was not found on PATH", candidate.display()))?
     };
-    std::fs::canonicalize(&found)
-        .map_err(|error| format!("could not resolve `{}`: {error}", found.display()))
+    let resolved = std::fs::canonicalize(&found)
+        .map_err(|error| format!("could not resolve `{}`: {error}", found.display()))?;
+    Ok(match resolved.to_str().and_then(strip_verbatim_prefix) {
+        Some(simplified) => PathBuf::from(simplified),
+        None => resolved,
+    })
+}
+
+/// Windows canonical paths carry a `\\?\` verbatim prefix. Compilers derive their own install
+/// prefix from the path they were invoked with, and MinGW then cannot find `cc1`.
+fn strip_verbatim_prefix(text: &str) -> Option<String> {
+    let rest = text.strip_prefix(r"\\?\")?;
+    Some(match rest.strip_prefix(r"UNC\") {
+        Some(unc) => format!(r"\\{unc}"),
+        None => rest.to_string(),
+    })
 }
 
 fn search_path(name: &Path) -> Option<PathBuf> {
@@ -220,4 +234,31 @@ fn search_path(name: &Path) -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_verbatim_prefix;
+
+    #[test]
+    fn a_drive_path_loses_its_verbatim_prefix() {
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\C:\mingw64\bin\gcc.exe").as_deref(),
+            Some(r"C:\mingw64\bin\gcc.exe")
+        );
+    }
+
+    #[test]
+    fn a_verbatim_unc_path_becomes_a_network_path() {
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\UNC\server\share\cl.exe").as_deref(),
+            Some(r"\\server\share\cl.exe")
+        );
+    }
+
+    #[test]
+    fn an_ordinary_path_is_left_alone() {
+        assert_eq!(strip_verbatim_prefix(r"C:\msys64\bin\gcc.exe"), None);
+        assert_eq!(strip_verbatim_prefix("/usr/bin/cc"), None);
+    }
 }

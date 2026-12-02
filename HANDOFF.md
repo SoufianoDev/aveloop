@@ -724,9 +724,9 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T033 disclosure | PASS — the Console region shows the local-execution disclosure and an "I understand" action until consent is granted, then keeps a one-line reminder | H0161 |
 | T033 wording | PASS — the disclosure states local execution, the user's OS permissions, and that Alpha is not a sandbox | H0161 |
 | T033 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 114 tests (+3) | H0161 |
-| T034 real C17 and C++20 builds | PENDING — `a_real_c17_build_produces_a_runnable_binary` and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` now run on every platform; Windows only finds a compiler once the MSVC step has run | H0163 |
+| T034 real C17 and C++20 builds | PENDING (second attempt) — `a_real_c17_build_produces_a_runnable_binary` and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` now run on every platform; Windows only finds a compiler once the MSVC step has run | H0163 |
 | T034 real failed build | PENDING — `a_real_compile_error_is_a_build_failure_with_a_located_diagnostic`: the compiler's own error must become `Phase::Build` with a `main.c:1` location and no executable left behind | H0163 |
-| T034 three-OS verification | PENDING — CI run at this head; Windows is the first real `cl.exe` exercise | H0163 |
+| T034 three-OS verification | PENDING (second attempt) — run `46955846167` at `866558c` failed on Windows: discovery selected the image's MinGW `gcc.exe` through a `\\?\` verbatim path and it could not find `cc1` (H0164). Linux passed; macOS was cancelled by the runner queue | H0163, H0164 |
 | T033 three-OS verification | PASS — CI run `46951001458` at `dba50f0`: Linux, Windows, and macOS all `success` after the macOS job was rerun (runner queue, not code) | H0162 |
 | T032 three-OS verification | PASS — same run: Linux, Windows, and macOS all `success`. The real `cc` diagnostic test is `#[cfg(unix)]`; the parsers and phase mapping are platform-independent and run everywhere | H0160 |
 | T030 three-OS verification | PASS — CI run `46925405753` at `93591fc`: Linux, Windows, and macOS all `success`. Linux and macOS run the real mixed C17/C++20 build (compile, link, execute, `ok 42`); Windows runs the pure plan tests because no compiler is on `PATH` there | H0157 |
@@ -1971,3 +1971,12 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - **Windows risk, stated plainly:** this is the first run where `cl.exe` is actually executed. Discovery banner parsing, `/std:c17`, `/Fo`, `/Fe:`, and `.exe` naming have had synthetic coverage only. A Windows failure here is a real finding, not a flake.
   - **Local gates:** `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo test --lib --tests` (115), green on Linux.
   - Next action: watch the CI run for this head; on green, check T034, regenerate `complete.md`, comment and close Issue #34.
+
+- [H0164] [2026-12-02] [VERIFIED] [FIX] T034's Windows leg found a real discovery bug: the resolved compiler path was unusable.
+  - **Evidence:** CI run `46955846167` at `866558c`. Linux passed; macOS was cancelled by the runner queue. Windows failed both real-build tests. The step output showed `program: "\\?\C:\mingw64\bin\gcc.exe"` and `gcc.exe: fatal error: cannot execute 'cc1': CreateProcess: No such file or directory`. The image ships a complete gcc 14.2.0, so the compiler was not the problem; the path was.
+  - **Cause:** `std::fs::canonicalize` on Windows returns a verbatim path (`\\?\C:\...`). MinGW's driver derives its install prefix from the path it was invoked with and looks for `cc1` relative to that prefix, which the verbatim form breaks.
+  - **Fix:** `resolve()` now stores the canonical path with the verbatim prefix removed (`\\?\UNC\server\share` becomes `\\server\share`). Canonical identity is unchanged — the prefix is a namespace marker, not part of the path — and the path handed to `Command` is now one the compiler can derive its prefix from.
+  - **Scope note:** the fix is in discovery (T029's module), made under T034 because T034 is the task that verifies real per-platform builds and cannot pass while the resolved path is unusable. Same precedent as the T030 macOS `xcrun` fix (H0156).
+  - **Tests:** three unit tests for the stripping rule (drive path, verbatim UNC, ordinary path unchanged). 118 tests total.
+  - **Known gap:** on the GitHub Windows runner `gcc.exe` is found before `cl.exe`, so the verified Windows toolchain is MinGW-w64, not MSVC. MSVC plan construction stays synthetic-only until a `CC`/`CXX` override run exercises it.
+  - Next action: push and watch the three-OS leg again.
