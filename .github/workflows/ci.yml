@@ -40,6 +40,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev
 
+      # Puts cl.exe and link.exe on PATH so the real Windows build tests run the
+      # compiler instead of skipping it.
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Format check
         run: cargo fmt --all -- --check
 

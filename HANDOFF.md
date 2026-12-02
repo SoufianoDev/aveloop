@@ -500,6 +500,9 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | `tests/diagnostics_tests.rs` | new | T032: GCC column and no-column, fatal error, MSVC code, Windows path, linker error, ignored lines, multi-step collect, phase mapping, real `cc` error | 14 passed |
 | `src/application/launch.rs` | new | T033: `DISCLOSURE` copy, session-scoped `LaunchConsent`, `require()` gate | 2 passed |
 | `tests/launch_consent_tests.rs` | new | T033: gate blocks then passes, disclosure wording, workspace starts ungranted and records consent | 3 passed |
+| `.github/workflows/ci.yml` | changed | T034: `ilammy/msvc-dev-cmd@v1` on Windows so `cl.exe` and `link.exe` are on `PATH` for the real build tests | — |
+| `tests/build_exec_tests.rs` | changed | T034: real C17 build un-gated from `#[cfg(unix)]`; new real compile-error test asserting build failure, located diagnostic, and no output binary | 10 passed |
+| `tests/build_plan_tests.rs` | changed | T034: mixed C17/C++20 real build un-gated; step failure message now includes stdout, because MSVC writes errors there | 13 passed |
 | `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T027 `[x]` | Verified |
 | `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated; one-line diff | Verified |
 
@@ -721,6 +724,9 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T033 disclosure | PASS — the Console region shows the local-execution disclosure and an "I understand" action until consent is granted, then keeps a one-line reminder | H0161 |
 | T033 wording | PASS — the disclosure states local execution, the user's OS permissions, and that Alpha is not a sandbox | H0161 |
 | T033 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 114 tests (+3) | H0161 |
+| T034 real C17 and C++20 builds | PENDING — `a_real_c17_build_produces_a_runnable_binary` and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` now run on every platform; Windows only finds a compiler once the MSVC step has run | H0163 |
+| T034 real failed build | PENDING — `a_real_compile_error_is_a_build_failure_with_a_located_diagnostic`: the compiler's own error must become `Phase::Build` with a `main.c:1` location and no executable left behind | H0163 |
+| T034 three-OS verification | PENDING — CI run at this head; Windows is the first real `cl.exe` exercise | H0163 |
 | T033 three-OS verification | PASS — CI run `46951001458` at `dba50f0`: Linux, Windows, and macOS all `success` after the macOS job was rerun (runner queue, not code) | H0162 |
 | T032 three-OS verification | PASS — same run: Linux, Windows, and macOS all `success`. The real `cc` diagnostic test is `#[cfg(unix)]`; the parsers and phase mapping are platform-independent and run everywhere | H0160 |
 | T030 three-OS verification | PASS — CI run `46925405753` at `93591fc`: Linux, Windows, and macOS all `success`. Linux and macOS run the real mixed C17/C++20 build (compile, link, execute, `ok 42`); Windows runs the pure plan tests because no compiler is on `PATH` there | H0157 |
@@ -1955,3 +1961,13 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - The macOS job was `cancelled` on the first attempt (runner queue, same class as the T031/T032 runs). `gh run rerun 46951001458 --failed` plus a T013 probe run at the same head acquired a runner; the job then passed with no code change.
   - `tasks.md` T033 checked; `complete.md` `tasks.md` block regenerated. Issue #33 commented with the evidence and closed.
   - Next action: T034 real C17, C++20, and failed-build verification on the per-platform toolchains.
+
+- [H0163] [2026-12-02] [CODE] T034 real C17, C++20, and failed-build verification wired into the three-OS CI; verification pending.
+  - **Why CI had to change:** the real build tests were `#[cfg(unix)]` because no compiler is on `PATH` on the Windows runners. The task asks for per-platform toolchains, so the Windows job now runs `ilammy/msvc-dev-cmd@v1`, which puts `cl.exe` and `link.exe` on `PATH` through `vcvars`. Without it, un-gating the tests would only move the skip.
+  - **Un-gated:** `a_real_c17_build_produces_a_runnable_binary` (build_exec_tests) and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` (build_plan_tests). Both now run the host compiler on all three platforms. The mixed test is the C++20 evidence: it compiles one C17 and one C++20 translation unit and links them with the C++ driver.
+  - **New:** `a_real_compile_error_is_a_build_failure_with_a_located_diagnostic` drives the whole chain — `discover` → `plan` → `execute` → `Failure::from_build` — and asserts `BuildStatus::Failed`, no executable left behind, `Phase::Build`, an `Error`-severity diagnostic, and a `main.c:1` location. This is the first test that proves T030, T031, and T032 agree on real compiler output.
+  - **Shared helper:** `c_project(root)` replaces the inline `Project` construction so both real-build tests describe the same sample.
+  - **Diagnostic fix:** the mixed test's step-failure assertion printed only stderr. MSVC writes compiler errors to stdout, so a Windows failure would have reported an empty message.
+  - **Windows risk, stated plainly:** this is the first run where `cl.exe` is actually executed. Discovery banner parsing, `/std:c17`, `/Fo`, `/Fe:`, and `.exe` naming have had synthetic coverage only. A Windows failure here is a real finding, not a flake.
+  - **Local gates:** `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo test --lib --tests` (115), green on Linux.
+  - Next action: watch the CI run for this head; on green, check T034, regenerate `complete.md`, comment and close Issue #34.

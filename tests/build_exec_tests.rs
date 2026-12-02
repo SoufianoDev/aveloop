@@ -5,10 +5,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aveloop::domain::ConfigMode;
+use aveloop::domain::{
+    ConfigMode, DescriptorKind, LanguageId, LanguageIdentity, Project, SourceUnit, Target,
+    TargetKind,
+};
 use aveloop::infrastructure::toolchain::{
-    execute, BuildPlan, BuildProvenance, BuildStatus, BuildStep, Cancellation, CompilerFamily,
-    StepOutcome,
+    discover, execute, plan, BuildPlan, BuildProvenance, BuildStatus, BuildStep, Cancellation,
+    CompilerFamily, Failure, Phase, Platform, Severity, StepOutcome,
 };
 // Used only by the bounded-capture test, which does not build on Windows.
 #[cfg(unix)]
@@ -233,25 +236,10 @@ fn capture_is_bounded_and_says_so() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-#[cfg(unix)]
-#[test]
-fn a_real_plan_from_the_planner_builds_and_runs() {
-    use aveloop::domain::{
-        DescriptorKind, LanguageId, LanguageIdentity, Project, SourceUnit, Target, TargetKind,
-    };
-    use aveloop::infrastructure::toolchain::{discover, plan, Platform};
-
-    let root = unique_root();
-    std::fs::create_dir_all(root.join("src")).expect("temp dir");
-    std::fs::write(
-        root.join("src/main.c"),
-        "#include <stdio.h>\nint main(void) { printf(\"built\\n\"); return 0; }\n",
-    )
-    .expect("source");
-
-    let project = Project {
+fn c_project(root: &std::path::Path) -> Project {
+    Project {
         name: "demo".to_string(),
-        root: root.clone(),
+        root: root.to_path_buf(),
         config_mode: Some(ConfigMode::Standalone),
         selected_target: None,
         attachments: Vec::new(),
@@ -274,8 +262,20 @@ fn a_real_plan_from_the_planner_builds_and_runs() {
             path: PathBuf::from("src/main.c"),
             language: LanguageIdentity::Registered(LanguageId::new("c").expect("language id")),
         }],
-    };
+    }
+}
 
+#[test]
+fn a_real_c17_build_produces_a_runnable_binary() {
+    let root = unique_root();
+    std::fs::create_dir_all(root.join("src")).expect("temp dir");
+    std::fs::write(
+        root.join("src/main.c"),
+        "#include <stdio.h>\nint main(void) { printf(\"built\\n\"); return 0; }\n",
+    )
+    .expect("source");
+
+    let project = c_project(&root);
     let toolchain = discover(Platform::current());
     let plan = plan(
         &project,
@@ -293,6 +293,48 @@ fn a_real_plan_from_the_planner_builds_and_runs() {
         .output()
         .expect("run binary");
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "built");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_real_compile_error_is_a_build_failure_with_a_located_diagnostic() {
+    let root = unique_root();
+    std::fs::create_dir_all(root.join("src")).expect("temp dir");
+    std::fs::write(
+        root.join("src/main.c"),
+        "int main(void) { return unknown_identifier; }\n",
+    )
+    .expect("source");
+
+    let project = c_project(&root);
+    let toolchain = discover(Platform::current());
+    let plan = plan(
+        &project,
+        &project.targets[0],
+        &toolchain,
+        Platform::current(),
+    )
+    .expect("a host C compiler is required for this test");
+
+    let run = execute(&plan, &Cancellation::new());
+
+    assert_eq!(run.status, BuildStatus::Failed, "{:?}", run.steps);
+    assert!(
+        !plan.output.exists(),
+        "a failed build must not leave an executable"
+    );
+
+    let failure = Failure::from_build(&run).expect("a failed build is a failure");
+    assert_eq!(failure.phase, Phase::Build);
+    let error = failure
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.severity == Severity::Error)
+        .expect("the compiler error must be parsed");
+    let location = error.location.as_ref().expect("a source location");
+    assert!(location.path.ends_with("main.c"), "{:?}", location.path);
+    assert_eq!(location.line, 1);
+
     let _ = std::fs::remove_dir_all(&root);
 }
 

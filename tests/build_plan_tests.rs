@@ -365,7 +365,6 @@ fn planning_the_same_target_twice_produces_the_same_plan() {
     assert_eq!(first, second);
 }
 
-#[cfg(unix)]
 #[test]
 fn the_constructed_command_really_compiles_a_mixed_c17_cxx20_program() {
     use aveloop::infrastructure::toolchain::{discover, Platform};
@@ -434,9 +433,10 @@ fn the_constructed_command_really_compiles_a_mixed_c17_cxx20_program() {
             .expect("run compiler");
         assert!(
             output.status.success(),
-            "{} {:?} failed: {}",
+            "{} {:?} failed: {} {}",
             step.program.display(),
             step.arguments,
+            String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
     }
