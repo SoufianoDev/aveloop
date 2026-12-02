@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{
-    classify, parse_msvc_target, parse_target, Compiler, CompilerFamily, Diagnostic, Language,
-    Toolchain,
+    classify, parse_msvc_target, parse_target, Compiler, CompilerFamily, DiscoveryDiagnostic,
+    Language, Toolchain,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,11 +114,11 @@ fn discover_language(
             Ok(compiler) => toolchain.compilers.push(compiler),
             Err(reason) => {
                 // An explicit selection is never silently replaced by a platform default.
-                toolchain.diagnostics.push(Diagnostic::Rejected {
+                toolchain.diagnostics.push(DiscoveryDiagnostic::Rejected {
                     candidate: explicit.clone(),
                     reason,
                 });
-                toolchain.diagnostics.push(Diagnostic::Missing {
+                toolchain.diagnostics.push(DiscoveryDiagnostic::Missing {
                     language,
                     guidance: guidance(platform, language),
                 });
@@ -133,14 +133,14 @@ fn discover_language(
                 toolchain.compilers.push(compiler);
                 return;
             }
-            Err(reason) => toolchain.diagnostics.push(Diagnostic::Rejected {
+            Err(reason) => toolchain.diagnostics.push(DiscoveryDiagnostic::Rejected {
                 candidate: PathBuf::from(candidate),
                 reason,
             }),
         }
     }
 
-    toolchain.diagnostics.push(Diagnostic::Missing {
+    toolchain.diagnostics.push(DiscoveryDiagnostic::Missing {
         language,
         guidance: guidance(platform, language),
     });

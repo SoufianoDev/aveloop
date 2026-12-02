@@ -3,10 +3,12 @@
 //! Nothing here installs, downloads, or substitutes a compiler. Discovery reports what the
 //! platform already provides and explains what is missing.
 
+mod diagnostics;
 mod discovery;
 mod exec;
 mod plan;
 
+pub use diagnostics::{collect, parse_line, Diagnostic, Failure, Phase, Severity, SourceLocation};
 pub use discovery::{candidates, discover, discover_with, guidance, Overrides, Platform};
 pub use exec::{
     execute, BuildRun, BuildStatus, Cancellation, StepOutcome, StepOutput, CAPTURE_LIMIT,
@@ -55,7 +57,7 @@ pub struct Compiler {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Diagnostic {
+pub enum DiscoveryDiagnostic {
     Missing {
         language: Language,
         guidance: String,
@@ -70,7 +72,7 @@ pub enum Diagnostic {
 pub struct Toolchain {
     /// Working compilers in preference order, at most one per language unless explicitly configured.
     pub compilers: Vec<Compiler>,
-    pub diagnostics: Vec<Diagnostic>,
+    pub diagnostics: Vec<DiscoveryDiagnostic>,
 }
 
 impl Toolchain {

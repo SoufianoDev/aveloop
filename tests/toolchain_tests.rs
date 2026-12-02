@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use aveloop::infrastructure::toolchain::{
-    candidates, classify, discover_with, guidance, CompilerFamily, Diagnostic, Language, Overrides,
-    Platform,
+    candidates, classify, discover_with, guidance, CompilerFamily, DiscoveryDiagnostic, Language,
+    Overrides, Platform,
 };
 // Only the real-discovery tests below use it, and those do not build on Windows.
 #[cfg(unix)]
@@ -136,14 +136,14 @@ fn an_explicit_selection_that_fails_is_reported_not_substituted() {
         toolchain
             .diagnostics
             .iter()
-            .any(|diagnostic| matches!(diagnostic, Diagnostic::Rejected { candidate, .. } if *candidate == missing)),
+            .any(|diagnostic| matches!(diagnostic, DiscoveryDiagnostic::Rejected { candidate, .. } if *candidate == missing)),
         "{:?}",
         toolchain.diagnostics
     );
     assert!(
         toolchain.diagnostics.iter().any(|diagnostic| matches!(
             diagnostic,
-            Diagnostic::Missing {
+            DiscoveryDiagnostic::Missing {
                 language: Language::C,
                 ..
             }
