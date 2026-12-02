@@ -4,17 +4,17 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (T030 compiler command construction implemented; three-OS verification pending)
+- **Last updated:** 2026-12-02 (T030 complete: compiler command construction verified on Linux, Windows, and macOS)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `e39e9a0` (T029) — CI run `46922697532` passed on Linux x86_64, Windows x86_64, and macOS arm64 (H0154).
+- **Last verified HEAD:** `93591fc` (T030) — CI run `46925405753` passed on Linux x86_64, Windows x86_64, and macOS arm64, including the real mixed C17/C++20 build on Linux and macOS (H0157).
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
 - **Working tree:** clean and pushed; `.planning/` stays untracked.
-- **Active task:** T030 compiler command construction. Implemented in `src/infrastructure/toolchain/plan.rs` (H0155); `tasks.md` stays unchecked until the three-OS CI leg proves it. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
-- **Current phase:** Phase 5 (User Story 2) — T001–T029 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
-- **Overall status:** 88 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). T029 discovers the platform compiler with version, target, alias resolution, and installation guidance (H0153, H0154). Issues #26, #27, #28, and #29 are closed.
-- **Current objective:** T030 three-OS verification, then T031 build process execution and cancellation.
+- **Active task:** T030 is complete. Next is T031 (build process execution, cancellation, stdout/stderr capture, exit status, cleanup). T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
+- **Current phase:** Phase 5 (User Story 2) — T001–T030 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
+- **Overall status:** 88 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). T029 discovers the platform compiler with version, target, alias resolution, and installation guidance (H0153, H0154). T030 constructs deterministic per-source compile steps plus one link step with a debug profile and provenance, and refuses what Alpha cannot build (H0155, H0156, H0157). Issues #26, #27, #28, #29, and #30 are closed.
+- **Current objective:** T031 build process execution, cancellation, stdout/stderr capture, exit status, and cleanup.
 - **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
@@ -535,7 +535,8 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | #24 | Canonical T024 | CLOSED | Five-region native composition; canonical task line set to `[x]`; evidence comment |
 | #25 | Canonical T025 | CLOSED | `gpui-kit` editor integration, document open/save/Save As, dirty tracking; canonical task line set to `[x]`; evidence comment |
 | #28 | Canonical T028 | CLOSED |
-| #29 | Canonical T029 | CLOSED | Criteria extended: multi-project workspace and mixed-language project verification |
+| #29 | Canonical T029 | CLOSED |
+| #30 | Canonical T030 | CLOSED | Criteria extended: multi-project workspace and mixed-language project verification |
 | #30 | Canonical T030 | OPEN | Scope moved from project configuration to the resolved build target; task line MATCH |
 | #75 / #93 / #129 / #134 / #79 | Earlier reconciliations | — | Unchanged this session |
 
@@ -696,7 +697,7 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T030 rejection paths | PASS — non-standalone project, empty target, library kind, `depends_on`, unknown/unsupported language, ambiguous source without a hint, missing C++ compiler, and mixed compiler families all return a specific `PlanError` | H0155 |
 | T030 determinism | PASS — planning the same target twice produces identical plans | H0155 |
 | T030 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 88 tests (+13) | H0155 |
-| T030 three-OS verification | PENDING — the real compile test is `#[cfg(unix)]` and runs on Linux and macOS; Windows runs the pure plan tests because no compiler is on `PATH` there | H0155 |
+| T030 three-OS verification | PASS — CI run `46925405753` at `93591fc`: Linux, Windows, and macOS all `success`. Linux and macOS run the real mixed C17/C++20 build (compile, link, execute, `ok 42`); Windows runs the pure plan tests because no compiler is on `PATH` there | H0157 |
 | T029 three-OS verification | PASS — CI run `46922697532` at `e39e9a0`: Linux, Windows, and macOS all `success`. The parsing, ordering, guidance, and no-substitution tests run on every leg; real discovery and alias resolution run on Linux and macOS, while Windows exercises the structured `Missing` path because no compiler is on `PATH` there | H0154 |
 | T028 three-OS verification | PASS — CI run `46915392402` at `67113ad`: Linux x86_64, Windows x86_64, and macOS arm64 all `success`; the T013 grammar probe run `46918596908` at the same head also passed on all three. The macOS leg required `gh run rerun --failed` plus a `workflow_dispatch` of the probe workflow before a runner was assigned | H0151 |
 | T027 three-OS CI | PARTIAL — run `46898842474` at `af96087`: Linux and Windows `success`; macOS job cancelled after 15 minutes queued with no runner acquired (twice). Retry outstanding; no macOS-specific code in the change | H0148 |
@@ -1872,3 +1873,10 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - Fix: the macOS xcrun branch and `xcrun_find` are removed. The candidate list (`clang`, `cc` / `clang++`, `c++`) already points at Apple's `/usr/bin` shims, which resolve the active Xcode or Command Line Tools toolchain and supply the SDK. This also matches how a user runs the compiler from a terminal.
   - Effect on T029: no API change; discovery still reports the same family, version, and target, but `resolved` is the shim path. `tests/toolchain_tests.rs` and `tests/build_plan_tests.rs` pass on Linux; macOS is re-verified by the next CI run.
   - Lesson: on macOS, discovering a toolchain binary and invoking it are different things; always invoke the shim.
+
+- [H0157] [2026-12-02] [VERIFIED] T030 verified on all three platforms; task closed.
+  - Evidence: CI run `46925405753` at head `93591fc` — Linux x86_64, Windows x86_64, and macOS arm64 all `completed success`. That run executes `cargo test --lib --tests` on each OS, including `tests/build_plan_tests.rs` (13 tests).
+  - The decisive test is `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` (`#[cfg(unix)]`): it discovers the host toolchain, plans a target with one C++ and one C source, creates the plan's directories, runs every step, asserts the binary exists, executes it, and asserts the output `ok 42`. It passed on Linux and macOS, which is the first end-to-end proof that the constructed flags and the C++ link driver actually work.
+  - macOS needed H0156 first: run `46924506384` failed there with `'iostream' file not found` because discovery invoked the raw `xcrun --find` binary instead of Apple's `/usr/bin` shim.
+  - `tasks.md` T030 checked; `complete.md` `tasks.md` block regenerated with the `"\n\n" + source + "\n\n"` rule (diff is the single T030 line). Issue #30 commented with the evidence and closed as completed.
+  - Next action: T031 build process execution, cancellation, stdout/stderr capture, exit status, and cleanup.
