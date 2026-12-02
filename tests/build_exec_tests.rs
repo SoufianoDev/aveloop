@@ -8,8 +8,11 @@ use std::time::{Duration, Instant};
 use aveloop::domain::ConfigMode;
 use aveloop::infrastructure::toolchain::{
     execute, BuildPlan, BuildProvenance, BuildStatus, BuildStep, Cancellation, CompilerFamily,
-    StepOutcome, CAPTURE_LIMIT,
+    StepOutcome,
 };
+// Only the bounded-capture test below uses it, and that test does not build on Windows.
+#[cfg(unix)]
+use aveloop::infrastructure::toolchain::CAPTURE_LIMIT;
 
 fn unique_root() -> PathBuf {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
