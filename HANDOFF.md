@@ -4,17 +4,17 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (T029 platform compiler discovery implemented; three-OS verification pending)
+- **Last updated:** 2026-12-02 (T029 complete: platform compiler discovery verified on Linux, Windows, and macOS)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `67113ad` (T028) — CI run `46915392402` passed on Linux x86_64, Windows x86_64, and macOS arm64; the T013 probe run `46918596908` at the same head also passed on all three (H0151).
+- **Last verified HEAD:** `e39e9a0` (T029) — CI run `46922697532` passed on Linux x86_64, Windows x86_64, and macOS arm64 (H0154).
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
 - **Working tree:** clean and pushed; `.planning/` stays untracked.
-- **Active task:** T029 platform C/C++ compiler discovery. Implemented in `src/infrastructure/toolchain` (H0153); `tasks.md` stays unchecked until the three-OS CI leg proves it. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
-- **Current phase:** Phase 5 (User Story 2) started — T001–T028 complete, T029 implemented and awaiting three-OS CI; T056/T057 complete; T058 framework integration verified, custom components outstanding.
-- **Overall status:** 75 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). Issues #26, #27, and #28 are closed.
-- **Current objective:** T029 three-OS verification of compiler discovery, then T030 compiler command construction.
+- **Active task:** T029 is complete. Next is T030 (compiler command construction). T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
+- **Current phase:** Phase 5 (User Story 2) — T001–T029 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
+- **Overall status:** 75 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). T029 discovers the platform compiler with version, target, alias resolution, and installation guidance (H0153, H0154). Issues #26, #27, #28, and #29 are closed.
+- **Current objective:** T030 compiler command construction.
 - **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
@@ -532,7 +532,8 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | #23 | Canonical T023 | CLOSED | Deterministic discovery, descriptor statuses, unassociated files; canonical task line set to `[x]`; evidence comment |
 | #24 | Canonical T024 | CLOSED | Five-region native composition; canonical task line set to `[x]`; evidence comment |
 | #25 | Canonical T025 | CLOSED | `gpui-kit` editor integration, document open/save/Save As, dirty tracking; canonical task line set to `[x]`; evidence comment |
-| #28 | Canonical T028 | CLOSED | Criteria extended: multi-project workspace and mixed-language project verification |
+| #28 | Canonical T028 | CLOSED |
+| #29 | Canonical T029 | CLOSED | Criteria extended: multi-project workspace and mixed-language project verification |
 | #30 | Canonical T030 | OPEN | Scope moved from project configuration to the resolved build target; task line MATCH |
 | #75 / #93 / #129 / #134 / #79 | Earlier reconciliations | — | Unchanged this session |
 
@@ -687,7 +688,7 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T029 explicit selection is not substituted | PASS — a failing `CC` yields `Rejected` plus `Missing` and no fallback compiler | H0153 |
 | T029 real discovery and alias resolution | PASS (Linux) — `cc` resolves to its target, reports a version and `-dumpmachine` triple; a symlinked alias resolves before capabilities are reported | H0153 |
 | T029 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 75 tests (+8) | H0153 |
-| T029 three-OS verification | PENDING — the parsing tests are platform-independent, but `discover` runs a real compiler on each CI OS; Windows has no `gcc.exe`/`cl.exe` on `PATH` by default, so its evidence is the structured `Missing` diagnostic | H0153 |
+| T029 three-OS verification | PASS — CI run `46922697532` at `e39e9a0`: Linux, Windows, and macOS all `success`. The parsing, ordering, guidance, and no-substitution tests run on every leg; real discovery and alias resolution run on Linux and macOS, while Windows exercises the structured `Missing` path because no compiler is on `PATH` there | H0154 |
 | T028 three-OS verification | PASS — CI run `46915392402` at `67113ad`: Linux x86_64, Windows x86_64, and macOS arm64 all `success`; the T013 grammar probe run `46918596908` at the same head also passed on all three. The macOS leg required `gh run rerun --failed` plus a `workflow_dispatch` of the probe workflow before a runner was assigned | H0151 |
 | T027 three-OS CI | PARTIAL — run `46898842474` at `af96087`: Linux and Windows `success`; macOS job cancelled after 15 minutes queued with no runner acquired (twice). Retry outstanding; no macOS-specific code in the change | H0148 |
 
@@ -1835,3 +1836,9 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - **Windows clippy fix:** CI run `46921923675` failed Windows on `unused import: discover`, because only the `#[cfg(unix)]` tests call it. The import is now `#[cfg(unix)]`-gated. Linux and macOS were green in that run.
   - **Local gates:** `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo test --lib --tests` (75), all green on Linux.
   - Next action: watch the CI run for this commit; on a green three-OS leg, check T029, regenerate `complete.md`, comment and close Issue #29.
+
+- [H0154] [2026-12-02] [VERIFIED] T029 verified on all three platforms; task closed.
+  - Evidence: CI run `46922697532` at head `e39e9a0` — Linux x86_64, Windows x86_64, and macOS arm64 all `completed success`. `tests/toolchain_tests.rs` (8 tests) runs on each leg: family/version parsing for GCC, MinGW-w64, Apple Clang, Clang, and MSVC; junk rejection; `-dumpmachine` and MSVC target parsing; candidate order per platform; guidance text; the no-silent-substitution rule for an explicit `CC`; and, on Linux and macOS, real discovery plus symlink alias resolution.
+  - Two Windows-only failures were fixed on the way: the T028 fixture-root race (H0152) and an unused `discover` import that only the `#[cfg(unix)]` tests reference (`46921923675`). Both were test-side; no product code changed after `e70e190` other than the import gate.
+  - `tasks.md` T029 checked; `complete.md` `tasks.md` block regenerated with the `"\n\n" + source + "\n\n"` rule (diff is the single T029 line). Issue #29 commented with the evidence and closed as completed.
+  - Next action: T030 compiler command construction.
