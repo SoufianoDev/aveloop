@@ -4,17 +4,17 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (T029 complete: platform compiler discovery verified on Linux, Windows, and macOS)
+- **Last updated:** 2026-12-02 (T030 compiler command construction implemented; three-OS verification pending)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
 - **Last verified HEAD:** `e39e9a0` (T029) — CI run `46922697532` passed on Linux x86_64, Windows x86_64, and macOS arm64 (H0154).
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
 - **Working tree:** clean and pushed; `.planning/` stays untracked.
-- **Active task:** T029 is complete. Next is T030 (compiler command construction). T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
+- **Active task:** T030 compiler command construction. Implemented in `src/infrastructure/toolchain/plan.rs` (H0155); `tasks.md` stays unchecked until the three-OS CI leg proves it. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
 - **Current phase:** Phase 5 (User Story 2) — T001–T029 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
-- **Overall status:** 75 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). T029 discovers the platform compiler with version, target, alias resolution, and installation guidance (H0153, H0154). Issues #26, #27, #28, and #29 are closed.
-- **Current objective:** T030 compiler command construction.
+- **Overall status:** 88 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). T029 discovers the platform compiler with version, target, alias resolution, and installation guidance (H0153, H0154). Issues #26, #27, #28, and #29 are closed.
+- **Current objective:** T030 three-OS verification, then T031 build process execution and cancellation.
 - **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
@@ -492,6 +492,8 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | `src/infrastructure/toolchain/discovery.rs` | new | T029: candidate order per platform, `CC`/`CXX` precedence, alias resolution, process probing, guidance | 8 passed |
 | `src/infrastructure/mod.rs` | modified | T029: expose the `toolchain` module | Compiles |
 | `tests/toolchain_tests.rs` | new | T029: parsing, candidate order, no-substitution rule, real discovery, alias resolution | 8 passed |
+| `src/infrastructure/toolchain/plan.rs` | new | T030: deterministic per-source compile steps plus one link step, debug profile, provenance, `PlanError` | 13 passed |
+| `tests/build_plan_tests.rs` | new | T030: flags per family, mixed-language standards, MSVC, ambiguity, rejection paths, determinism, real mixed C17/C++20 build | 13 passed |
 | `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T027 `[x]` | Verified |
 | `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated; one-line diff | Verified |
 
@@ -688,6 +690,13 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T029 explicit selection is not substituted | PASS — a failing `CC` yields `Rejected` plus `Missing` and no fallback compiler | H0153 |
 | T029 real discovery and alias resolution | PASS (Linux) — `cc` resolves to its target, reports a version and `-dumpmachine` triple; a symlinked alias resolves before capabilities are reported | H0153 |
 | T029 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 75 tests (+8) | H0153 |
+| T030 single-language plan | PASS — a C target yields one `-std=c17 -g -O0 -c` step and one link step with the discovered compiler, output under `build/aveloop/`, provenance carrying family, version, and standards | H0155 |
+| T030 mixed-language plan | PASS — a C++ and a C source each keep their own standard and the link step uses the C++ driver; verified by a real build that links both objects, runs, and prints `ok 42` | H0155 |
+| T030 MSVC flags | PASS — `/nologo /std:c17 /Zi /Od /c /Fo…` and `/Fe:… /link /DEBUG`, `.obj` objects, `.exe` output | H0155 |
+| T030 rejection paths | PASS — non-standalone project, empty target, library kind, `depends_on`, unknown/unsupported language, ambiguous source without a hint, missing C++ compiler, and mixed compiler families all return a specific `PlanError` | H0155 |
+| T030 determinism | PASS — planning the same target twice produces identical plans | H0155 |
+| T030 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 88 tests (+13) | H0155 |
+| T030 three-OS verification | PENDING — the real compile test is `#[cfg(unix)]` and runs on Linux and macOS; Windows runs the pure plan tests because no compiler is on `PATH` there | H0155 |
 | T029 three-OS verification | PASS — CI run `46922697532` at `e39e9a0`: Linux, Windows, and macOS all `success`. The parsing, ordering, guidance, and no-substitution tests run on every leg; real discovery and alias resolution run on Linux and macOS, while Windows exercises the structured `Missing` path because no compiler is on `PATH` there | H0154 |
 | T028 three-OS verification | PASS — CI run `46915392402` at `67113ad`: Linux x86_64, Windows x86_64, and macOS arm64 all `success`; the T013 grammar probe run `46918596908` at the same head also passed on all three. The macOS leg required `gh run rerun --failed` plus a `workflow_dispatch` of the probe workflow before a runner was assigned | H0151 |
 | T027 three-OS CI | PARTIAL — run `46898842474` at `af96087`: Linux and Windows `success`; macOS job cancelled after 15 minutes queued with no runner acquired (twice). Retry outstanding; no macOS-specific code in the change | H0148 |
@@ -1842,3 +1851,16 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - Two Windows-only failures were fixed on the way: the T028 fixture-root race (H0152) and an unused `discover` import that only the `#[cfg(unix)]` tests reference (`46921923675`). Both were test-side; no product code changed after `e70e190` other than the import gate.
   - `tasks.md` T029 checked; `complete.md` `tasks.md` block regenerated with the `"\n\n" + source + "\n\n"` rule (diff is the single T029 line). Issue #29 commented with the evidence and closed as completed.
   - Next action: T030 compiler command construction.
+
+- [H0155] [2026-12-02] [CODE] T030 deterministic compiler command construction implemented; three-OS verification pending.
+  - Placement: `src/infrastructure/toolchain/plan.rs`, beside discovery, because the flags are compiler-family specific. It runs no process; `BuildPlan` is data for the T031 executor.
+  - **Contract:** `plan(project, target, toolchain, platform) -> Result<BuildPlan, PlanError>`. The plan contains one compile step per source plus one link step, the directories the executor must create, the output path, and `BuildProvenance`.
+  - **Per-source language:** read from `Project::source` (`Explicit`/`Registered`); an `Ambiguous` source is resolved only by a target language hint that is one of its candidates; `Unknown` is rejected. Only `c` and `cpp` are buildable in Alpha, so a registered `go` or `rust` source is rejected rather than passed to a C compiler.
+  - **Standards and debug profile:** GCC/Clang/Apple Clang/MinGW get `-std=c17` or `-std=c++20` per source, plus `-g -O0`; MSVC gets `/std:c17` or `/std:c++20`, `/Zi`, `/Od`, `/nologo`. Link adds `-g` (GNU/Clang) or `/DEBUG` (MSVC).
+  - **Mixed-language targets:** each source is compiled separately, and the link step uses the C++ driver when any source is C++ (a C driver would miss the C++ runtime); MSVC uses `cl` for both. Mixing compiler families in one target is rejected, not guessed.
+  - **Determinism:** manifest source order, no environment reads, no maps; object names are `NN-<flattened path>.o|.obj`, so `a/b.c` and `a-b.c` cannot overwrite each other. Planning twice yields identical plans (tested).
+  - **Provenance (FR-028):** config mode, target, entry, compiler family and version, link driver, standards used, and every source with its language.
+  - **Deliberate limits, AGENT-PROPOSED:** library targets return `UnsupportedTargetKind` and `depends_on` returns `UnsupportedDependencies`; Alpha has no library build path yet, and silently ignoring dependencies would produce a wrong binary. `program_args`/`working_directory` are run configuration, not build inputs, and are left to the launch task. Target `entry` is recorded in provenance but does not change compilation, since every source is compiled.
+  - **Verification:** `tests/build_plan_tests.rs` (13) covers the single-language plan, mixed-language standards and link driver, MSVC flags, every rejection path, determinism, and a real mixed C17/C++20 build that compiles, links, runs, and prints `ok 42` on the host.
+  - **Local gates:** `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo test --lib --tests` (88), all green on Linux.
+  - Next action: watch the CI run for this commit; on a green three-OS leg, check T030, regenerate `complete.md`, comment and close Issue #30.

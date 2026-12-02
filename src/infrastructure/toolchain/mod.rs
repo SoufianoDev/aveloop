@@ -4,8 +4,10 @@
 //! platform already provides and explains what is missing.
 
 mod discovery;
+mod plan;
 
 pub use discovery::{candidates, discover, discover_with, guidance, Overrides, Platform};
+pub use plan::{plan, BuildPlan, BuildProvenance, BuildStep, PlanError, PlannedSource};
 
 use std::path::PathBuf;
 
