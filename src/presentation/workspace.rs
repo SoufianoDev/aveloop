@@ -14,6 +14,7 @@ use gpui_kit_material::components::{
 };
 
 use crate::application::discovery::{self, Discovery};
+use crate::application::launch::{LaunchConsent, DISCLOSURE};
 use crate::application::ports::{ProjectSource, ProjectWriter};
 use crate::domain::{ExecutionPoint, ExecutionTrace, LanguageRegistry, SessionState, StopReason};
 use crate::infrastructure::{FileSystemSource, FileSystemWriter};
@@ -124,6 +125,7 @@ pub struct Workspace {
     source: Box<dyn ProjectSource>,
     writer: Box<dyn ProjectWriter>,
     notice: Option<String>,
+    consent: LaunchConsent,
     opened: Option<Discovery>,
     demo_trace: ExecutionTrace,
     session_state: SessionState,
@@ -177,6 +179,7 @@ impl Workspace {
             source,
             writer,
             notice: None,
+            consent: LaunchConsent::new(),
             opened: None,
             demo_trace,
             session_state: SessionState::Idle,
@@ -208,6 +211,15 @@ impl Workspace {
             Ok(text) => self.set_document(Some(path.to_path_buf()), text, window, cx),
             Err(error) => self.notice = Some(error.to_string()),
         }
+        cx.notify();
+    }
+
+    pub fn launch_consent(&self) -> LaunchConsent {
+        self.consent
+    }
+
+    pub fn grant_launch_consent(&mut self, cx: &mut Context<Self>) {
+        self.consent.grant();
         cx.notify();
     }
 
@@ -891,12 +903,44 @@ impl Workspace {
     }
 
     fn output_region(&self, cx: &mut Context<Self>) -> Div {
+        let disclosure = if self.consent.is_granted() {
+            div()
+                .p(px(12.))
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(
+                    "Launched programs run locally with your OS permissions; Alpha is not a sandbox.",
+                )
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .p(px(12.))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().foreground)
+                        .child(DISCLOSURE),
+                )
+                .child(
+                    MaterialButton::new("accept-launch-consent")
+                        .child("I understand")
+                        .on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.grant_launch_consent(cx)
+                            }),
+                        ),
+                )
+        };
+
         div()
             .flex()
             .flex_col()
             .flex_1()
             .h_full()
             .child(self.region_title("Console", None, cx))
+            .child(disclosure)
             .child(
                 div().p(px(12.)).text_xs().text_color(cx.theme().muted_foreground).child(
                     "No program output yet. Standard output and standard error appear here after a run.",

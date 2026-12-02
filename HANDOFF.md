@@ -4,17 +4,17 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (T031 and T032 complete and verified on Linux, Windows, and macOS)
+- **Last updated:** 2026-12-02 (T033 launch consent and local-execution disclosure implemented; three-OS verification pending)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
 - **Last verified HEAD:** `51170cd` (T031, T032) — CI run `46931362111` passed on Linux x86_64, Windows x86_64, and macOS arm64, including the real build through the executor and a real `cc` diagnostic (H0160).
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
 - **Working tree:** clean and pushed; `.planning/` stays untracked.
-- **Active task:** next is T033 (explicit launch consent and the disclosure that Alpha programs run locally with the user's OS permissions and are not sandboxed). T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
+- **Active task:** T033 launch consent. Implemented in `src/application/launch.rs` and the Console region (H0161); `tasks.md` stays unchecked until the three-OS CI leg proves it. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
 - **Current phase:** Phase 5 (User Story 2) — T001–T032 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
-- **Overall status:** 111 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). T029 discovers the platform compiler with version, target, alias resolution, and installation guidance (H0153, H0154). T030 constructs deterministic per-source compile steps plus one link step with a debug profile and provenance, and refuses what Alpha cannot build (H0155, H0156, H0157). T031 executes a plan with bounded stdout/stderr capture, exit status, explicit cancellation, and cleanup (H0158). T032 parses compiler and linker diagnostics into located diagnostics and separates build, launch, and runtime failures (H0159). Issues #26–#32 are closed.
-- **Current objective:** T033 explicit launch consent and local-execution disclosure.
+- **Overall status:** 114 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). T029 discovers the platform compiler with version, target, alias resolution, and installation guidance (H0153, H0154). T030 constructs deterministic per-source compile steps plus one link step with a debug profile and provenance, and refuses what Alpha cannot build (H0155, H0156, H0157). T031 executes a plan with bounded stdout/stderr capture, exit status, explicit cancellation, and cleanup (H0158). T032 parses compiler and linker diagnostics into located diagnostics and separates build, launch, and runtime failures (H0159). Issues #26–#32 are closed.
+- **Current objective:** T033 three-OS verification, then T034 real sample builds on all three platforms.
 - **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
@@ -498,6 +498,8 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | `tests/build_exec_tests.rs` | new | T031: failure stops the build, stream capture, cancellation, stale output, unstartable program, directories, bounded capture, real planner-to-executor build | 8 passed |
 | `src/infrastructure/toolchain/diagnostics.rs` | new | T032: GCC/Clang and MSVC diagnostic parsing with locations, `collect`, `Phase`, `Failure::from_build`/`from_launch`/`from_runtime` | 14 passed |
 | `tests/diagnostics_tests.rs` | new | T032: GCC column and no-column, fatal error, MSVC code, Windows path, linker error, ignored lines, multi-step collect, phase mapping, real `cc` error | 14 passed |
+| `src/application/launch.rs` | new | T033: `DISCLOSURE` copy, session-scoped `LaunchConsent`, `require()` gate | 2 passed |
+| `tests/launch_consent_tests.rs` | new | T033: gate blocks then passes, disclosure wording, workspace starts ungranted and records consent | 3 passed |
 | `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T027 `[x]` | Verified |
 | `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated; one-line diff | Verified |
 
@@ -714,6 +716,11 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T032 real compiler output | PASS (Linux) — a real `cc` syntax error becomes an error diagnostic with `main.c`, line 1, and a column | H0159 |
 | T032 phase separation | PASS — a failed build is `Phase::Build` with its diagnostics; a spawn error is `Phase::Launch`; a non-zero program exit is `Phase::Runtime`; a successful or cancelled build is not a failure | H0159 |
 | T032 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 111 tests (+14) | H0159 |
+| T033 gate | PASS — `LaunchConsent::require` refuses until consent is granted, and `Err` carries the disclosure text the caller must show | H0161 |
+| T033 disclosure | PASS — the Console region shows the local-execution disclosure and an "I understand" action until consent is granted, then keeps a one-line reminder | H0161 |
+| T033 wording | PASS — the disclosure states local execution, the user's OS permissions, and that Alpha is not a sandbox | H0161 |
+| T033 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 114 tests (+3) | H0161 |
+| T033 three-OS verification | PENDING — the consent model and the workspace test are platform-independent | H0161 |
 | T032 three-OS verification | PASS — same run: Linux, Windows, and macOS all `success`. The real `cc` diagnostic test is `#[cfg(unix)]`; the parsers and phase mapping are platform-independent and run everywhere | H0160 |
 | T030 three-OS verification | PASS — CI run `46925405753` at `93591fc`: Linux, Windows, and macOS all `success`. Linux and macOS run the real mixed C17/C++20 build (compile, link, execute, `ok 42`); Windows runs the pure plan tests because no compiler is on `PATH` there | H0157 |
 | T029 three-OS verification | PASS — CI run `46922697532` at `e39e9a0`: Linux, Windows, and macOS all `success`. The parsing, ordering, guidance, and no-substitution tests run on every leg; real discovery and alias resolution run on Linux and macOS, while Windows exercises the structured `Missing` path because no compiler is on `PATH` there | H0154 |
@@ -1932,3 +1939,12 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - macOS job cancellation in `46928692018` was the runner queue, not a code failure: the rerun at the same head passed without intervention.
   - `tasks.md` T031 and T032 checked; `complete.md` `tasks.md` block regenerated. Issues #31 and #32 commented with the evidence and closed.
   - Next action: T033 explicit launch consent and local-execution disclosure.
+
+- [H0161] [2026-12-02] [CODE] T033 launch consent and disclosure implemented; verification pending.
+  - **Scope, USER-CONFIRMED 2026-12-02:** consent and disclosure only. The actual launch is T035 (FR-026: launched under the platform debug adapter), so no plain "run without debugger" surface was added.
+  - `src/application/launch.rs`: `DISCLOSURE` (the exact user-facing copy), session-scoped `LaunchConsent`, and `require()` returning `Err(DISCLOSURE)` until granted. T035's launch path must call `require()` before starting anything, which is what makes FR-141 an explicit action rather than a default.
+  - **UI:** the Console region shows the full disclosure plus an "I understand" action while consent is missing; after consent it keeps a one-line reminder ("run locally with your OS permissions; Alpha is not a sandbox"), so FR-140 keeps being satisfied rather than being a one-time banner. `Workspace::launch_consent()` and `grant_launch_consent()` expose the state to tests and to T035.
+  - **Deliberate placeholder:** `require()` is not called by any production path yet because there is no launcher; the gate exists so T035 cannot forget it. Session-scoped, so a restart asks again — the spec does not ask for persistence, and persisting consent would weaken it.
+  - **Tests:** `tests/launch_consent_tests.rs` (3) covers the gate transition, the required wording, and the workspace starting ungranted then recording consent. 114 tests total.
+  - **Local gates:** `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo test --lib --tests` (114), all green on Linux.
+  - Next action: watch the CI run for this commit; on a green three-OS leg, check T033, regenerate `complete.md`, comment and close Issue #33.
