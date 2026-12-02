@@ -503,6 +503,10 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | `.github/workflows/ci.yml` | changed | T034: `ilammy/msvc-dev-cmd@v1` on Windows so `cl.exe` and `link.exe` are on `PATH` for the real build tests | — |
 | `tests/build_exec_tests.rs` | changed | T034: real C17 build un-gated from `#[cfg(unix)]`; new real compile-error test asserting build failure, located diagnostic, and no output binary | 10 passed |
 | `tests/build_plan_tests.rs` | changed | T034: mixed C17/C++20 real build un-gated; step failure message now includes stdout, because MSVC writes errors there | 13 passed |
+| `src/infrastructure/debugger/dap.rs` | new | T035: `Content-Length` framing, `Incoming::{Response, Event}`, request sequencing, response correlation that keeps events, `DapError` | 4 passed |
+| `src/infrastructure/debugger/adapter.rs` | new | T035: adapter per platform and compiler family; MSVC reports no DAP server instead of substituting another debugger | 1 passed |
+| `src/infrastructure/debugger/session.rs` | new | T035: initialize, capability negotiation, launch, configurationDone, stop/termination, terminate, and kill on drop | 1 passed |
+| `tests/dap_tests.rs` | new | T035: framing, correlation, rejection, closed stream, adapter selection, and a real adapter session | 6 passed |
 | `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T027 `[x]` | Verified |
 | `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated; one-line diff | Verified |
 
@@ -725,6 +729,10 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T033 disclosure | PASS — the Console region shows the local-execution disclosure and an "I understand" action until consent is granted, then keeps a one-line reminder | H0161 |
 | T033 wording | PASS — the disclosure states local execution, the user's OS permissions, and that Alpha is not a sandbox | H0161 |
 | T033 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 114 tests (+3) | H0161 |
+| T035 DAP framing and correlation | PASS on Linux — framing byte length, response-to-request matching with events kept, rejected request, closed stream. The transport is process-free, so these hold on every platform | H0167 |
+| T035 adapter selection | PASS on Linux — `gdb` on Linux and MinGW Windows, `lldb-dap` on macOS, and an explicit `Unavailable` for MSVC rather than a substituted debugger | H0167 |
+| T035 real adapter session | PASS on Linux — `gdb --interpreter=dap` completes initialize, capability negotiation, launch, `configurationDone`, a `stopped` event, and `terminate` against a real C binary built through the toolchain pipeline | H0167 |
+| T035 three-OS verification | PENDING — the real session test runs on every platform and skips only when the adapter cannot be spawned | H0167 |
 | T034 real C17 and C++20 builds | PASS on all three platforms — `a_real_c17_build_produces_a_runnable_binary` and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` now run on every platform; Windows only finds a compiler once the MSVC step has run | H0163 |
 | T034 real failed build | PASS — `a_real_compile_error_is_a_build_failure_with_a_located_diagnostic`: the compiler's own error became `Phase::Build` with a `main.c:1` location and no executable was left behind, on all three platforms | H0163, H0166 |
 | T034 three-OS verification | PASS — CI run `46979551995` at `1473211`: Linux, Windows, and macOS all `success` with 118 tests. The earlier run `46959282194` proved Linux and Windows but could not get a macOS runner (H0165); the same committed tests passed unchanged once one was assigned | H0163, H0164, H0165, H0166 |
@@ -1993,3 +2001,14 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - The macOS leg of the previous run (`46959282194`) never executed; six reruns over ~35 minutes were each cancelled with `steps: []` (H0165). The same committed tests passed unchanged as soon as a runner was assigned, which confirms the earlier failure was infrastructure.
   - `tasks.md` T034 checked; `complete.md` `tasks.md` block regenerated; Issue #34 commented with the evidence and closed.
   - Next action: T035 debugger session lifecycle.
+
+- [H0167] [2026-12-02] [CODE] T035 debugger transport and session lifecycle, DAP only; verification pending.
+  - **Decision:** user-confirmed DAP only. One transport speaks the Debug Adapter Protocol to the platform adapter: `gdb --interpreter=dap` on Linux and on Windows with MinGW, `lldb-dap` on macOS. GDB/MI stays a documented fallback and is not implemented; no platform needs it, because T011 verified DAP everywhere.
+  - **`dap.rs`:** `Content-Length` framing over any `BufRead`/`Write` pair, monotonic request sequence numbers, and `Incoming::{Response, Event}`. `call` returns the matching response body and keeps every event it saw, so a caller reads them afterwards in order. Failures are `Closed`, `Malformed`, `Rejected`, `Unavailable`, or `Io`.
+  - **`adapter.rs`:** `for_platform(platform, family)` and `for_toolchain(toolchain)` pick the debugger that matches the discovered C compiler. MSVC returns `Unavailable` with guidance: Alpha does not substitute a debugger for the selected compiler, per the T016 policy.
+  - **`session.rs`:** `Session::start` sends `initialize`, stores the negotiated `Capabilities`, sends `launch`, and sends `configurationDone` when the adapter supports it. `wait_for_stop` returns the first `stopped` or `terminated`/`exited`. `terminate` uses `terminate` or `disconnect` by capability, then kills the child; `Drop` kills it too, so no adapter outlives a session.
+  - **GDB quirk that shaped the design:** GDB 16.2 answers `launch` only after `configurationDone`, and never sends `initialized` before it. Waiting for the launch response or for `initialized` deadlocks, so `start` sends launch without waiting and `wait_for_stop` surfaces a rejected launch response as `DapError::Rejected`. Verified by driving GDB directly before writing the client.
+  - **Capabilities are never assumed:** `step_back()` reads `supportsStepBack` and the real-session test asserts it is false, which is the T011 fact FR-047 depends on.
+  - **Not in this task:** breakpoints, stepping, stack, variables, and output capture are T036–T038. `wait_for_stop` ignores `output` events and says so.
+  - **Local gates:** `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo test --lib --tests` — 124 tests, green on Linux, including a real GDB session in 0.5s.
+  - Next action: watch the three-OS CI run; on green, check T035, regenerate `complete.md`, comment and close Issue #36.

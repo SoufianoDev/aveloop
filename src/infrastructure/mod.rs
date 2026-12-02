@@ -1,3 +1,4 @@
+pub mod debugger;
 pub mod fs_source;
 pub mod toolchain;
 
