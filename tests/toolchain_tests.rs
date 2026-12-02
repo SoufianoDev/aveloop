@@ -3,9 +3,12 @@
 use std::path::PathBuf;
 
 use aveloop::infrastructure::toolchain::{
-    candidates, classify, discover, discover_with, guidance, CompilerFamily, Diagnostic, Language,
-    Overrides, Platform,
+    candidates, classify, discover_with, guidance, CompilerFamily, Diagnostic, Language, Overrides,
+    Platform,
 };
+// Only the real-discovery tests below use it, and those do not build on Windows.
+#[cfg(unix)]
+use aveloop::infrastructure::toolchain::discover;
 
 const GCC_LINUX: &str =
     "gcc (Ubuntu 13.2.0-23ubuntu4) 13.2.0\nCopyright (C) 2023 Free Software Foundation, Inc.\n";
