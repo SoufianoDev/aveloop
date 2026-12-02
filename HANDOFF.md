@@ -4,17 +4,17 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (T034 real sample builds verified on Linux, Windows, and macOS and closed; T035 debugger session lifecycle implemented)
+- **Last updated:** 2026-12-03 (T035 debugger session lifecycle verified on Linux, Windows, and macOS and closed; T036 breakpoints, stepping, and bounded inspection starting)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
 - **Last verified HEAD:** `dba50f0` (T033) — CI run `46951001458` passed on Linux x86_64, Windows x86_64, and macOS arm64 (H0162). The macOS job was cancelled by the runner queue on the first attempt and passed unchanged on rerun.
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
 - **Working tree:** clean and pushed; `.planning/` stays untracked.
-- **Active task:** T035 debugger session lifecycle, DAP only (H0167). Implemented in `src/infrastructure/debugger/`; `tasks.md` stays unchecked until the three-OS CI leg proves the real adapter session. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
+- **Active task:** T036 breakpoints, stepping, and bounded on-demand inspection, with conditional and hit-count breakpoints in scope per user decision. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
 - **Current phase:** Phase 5 (User Story 2) — T001–T032 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
 - **Overall status:** 124 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). T028 wires Open Workspace/New Project into the UI and verifies the multi-project, mixed-language edit/save/reopen workflow on all three platforms (H0149, H0151). T029 discovers the platform compiler with version, target, alias resolution, and installation guidance (H0153, H0154). T030 constructs deterministic per-source compile steps plus one link step with a debug profile and provenance, and refuses what Alpha cannot build (H0155, H0156, H0157). T031 executes a plan with bounded stdout/stderr capture, exit status, explicit cancellation, and cleanup (H0158). T032 parses compiler and linker diagnostics into located diagnostics and separates build, launch, and runtime failures (H0159). T033 requires explicit consent and discloses that Alpha programs run locally with the user's OS permissions and are not sandboxed (H0161, H0162). Issues #26–#33 are closed.
-- **Current objective:** T035 three-OS verification of the DAP transport and a real adapter session.
+- **Current objective:** T036 source-level breakpoints, stepping, and bounded frame/scope/variable inspection.
 - **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
@@ -554,6 +554,7 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | #32 | Canonical T032 | CLOSED | Compiler diagnostics and build/launch/runtime phases; evidence comment |
 | #33 | Canonical T033 | CLOSED | Explicit launch consent and local-execution disclosure; evidence comment |
 | #34 | Canonical T034 | CLOSED | Real C17/C++20 and failed-build verification on all three platforms; evidence comment |
+| #36 | Canonical T035 | CLOSED | DAP transport, adapter selection, and session lifecycle on all three platforms; evidence comment |
 | #75 / #93 / #129 / #134 / #79 | Earlier reconciliations | — | Unchanged this session |
 
 URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
@@ -731,8 +732,8 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T033 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 114 tests (+3) | H0161 |
 | T035 DAP framing and correlation | PASS on Linux — framing byte length, response-to-request matching with events kept, rejected request, closed stream. The transport is process-free, so these hold on every platform | H0167 |
 | T035 adapter selection | PASS on Linux — `gdb` on Linux and MinGW Windows, `lldb-dap` on macOS, and an explicit `Unavailable` for MSVC rather than a substituted debugger | H0167 |
-| T035 real adapter session | PASS on Linux — `gdb --interpreter=dap` completes initialize, capability negotiation, launch, `configurationDone`, a `stopped` event, and `terminate` against a real C binary built through the toolchain pipeline | H0167 |
-| T035 three-OS verification | PENDING — the real session test runs on every platform and skips only when the adapter cannot be spawned | H0167 |
+| T035 real adapter session | PASS on all three platforms — `gdb --interpreter=dap` on Linux and Windows and `lldb-dap` on macOS each complete initialize, capability negotiation, launch, `configurationDone`, a `stopped` event, and `terminate` against a C binary built through the toolchain pipeline, and each reports `supportsStepBack` false | H0167, H0168 |
+| T035 three-OS verification | PASS — CI run `46985054844` at `1300359`: Linux x86_64, Windows x86_64 (MinGW GDB 16.2), and macOS arm64 (`lldb-dap`) all `success` with 124 tests | H0168 |
 | T034 real C17 and C++20 builds | PASS on all three platforms — `a_real_c17_build_produces_a_runnable_binary` and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` now run on every platform; Windows only finds a compiler once the MSVC step has run | H0163 |
 | T034 real failed build | PASS — `a_real_compile_error_is_a_build_failure_with_a_located_diagnostic`: the compiler's own error became `Phase::Build` with a `main.c:1` location and no executable was left behind, on all three platforms | H0163, H0166 |
 | T034 three-OS verification | PASS — CI run `46979551995` at `1473211`: Linux, Windows, and macOS all `success` with 118 tests. The earlier run `46959282194` proved Linux and Windows but could not get a macOS runner (H0165); the same committed tests passed unchanged once one was assigned | H0163, H0164, H0165, H0166 |
@@ -2012,3 +2013,10 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - **Not in this task:** breakpoints, stepping, stack, variables, and output capture are T036–T038. `wait_for_stop` ignores `output` events and says so.
   - **Local gates:** `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo test --lib --tests` — 124 tests, green on Linux, including a real GDB session in 0.5s.
   - Next action: watch the three-OS CI run; on green, check T035, regenerate `complete.md`, comment and close Issue #36.
+
+- [H0168] [2026-12-03] [VERIFIED] T035 verified on all three platforms and closed.
+  - Evidence: CI run `46985054844` at head `1300359` — Linux x86_64, Windows x86_64, and macOS arm64 all `success` with 124 tests.
+  - The real session test ran on every platform, not just Linux: GDB 16.2 through `--interpreter=dap` on Linux and on MinGW Windows, `lldb-dap` on macOS. Each completed initialize, capability negotiation, launch, `configurationDone`, a `stopped` event, and `terminate` against a real C binary, and each reported `supportsStepBack` false.
+  - The macOS leg passed on the first attempt this time, so the launch-before-`initialized` ordering is not `lldb-dap`-specific breakage.
+  - `tasks.md` T035 checked; `complete.md` `tasks.md` block regenerated; Issue #36 commented with the evidence and closed.
+  - Next action: T036 breakpoints, stepping, and bounded inspection; user confirmed conditional and hit-count breakpoints are in scope.
