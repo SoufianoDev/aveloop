@@ -8,12 +8,12 @@ Canonical continuity record for every agent working on this repository. Read thi
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `c945cc1` (T026 grammar assertions) with three-OS CI run `46887989537`; the earlier material-migration head `e15ee76` passed run `46884487141`.
+- **Last verified HEAD:** `d90cd8a` (T026 handoff record) on top of `c945cc1`, whose three-OS CI run `46887989537` passed; the earlier material-migration head `e15ee76` passed run `46884487141`.
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
-- **Working tree:** clean except this checkpoint; `.planning/` stays untracked.
+- **Working tree:** clean and pushed; `.planning/` stays untracked.
 - **Active task:** T027 is next: bind buffers to source revisions and mark a trace stale when its source diverges. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
 - **Current phase:** Phase 4 (User Story 1) — T001–T026 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
-- **Overall status:** 62 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean. T026 adds C/C++ grammars and extension-based highlighter selection to the existing editor.
+- **Overall status:** 62 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147). Issue #26 is closed.
 - **Current objective:** T027 buffer/revision binding over the T025 editor and the T026 highlighter.
 - **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
