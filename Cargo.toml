@@ -8,7 +8,7 @@ description = "Native cross-platform C/C++ development environment built with Ru
 
 [dependencies]
 # UI Framework & Primitives: GPUI Kit backed by GPUI Fast, Material 3 components
-gpui-kit = { version = "0.12.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
+gpui-kit = { version = "0.12.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11", "tree-sitter-c", "tree-sitter-cpp"] }
 gpui-kit-material = { version = "=0.5.0", default-features = false, features = ["full", "serde", "gpui-fast"] }
 
 # Data & Utilities
@@ -17,7 +17,7 @@ serde_json = "1.0"
 toml = "1.2"
 anyhow = "1.0"
 thiserror = "2.0"
-tree-sitter = "0.27.2"
+tree-sitter = "0.26.13"
 tree-sitter-c = "0.24.2"
 tree-sitter-cpp = "0.23.4"
 

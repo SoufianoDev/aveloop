@@ -4,47 +4,38 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (Material 3 framework migration, T056/T057, prototype UI, File menu, native dialogs implemented; tests and launch smoke green locally)
+- **Last updated:** 2026-12-02 (T026 Tree-sitter C/C++ highlighting implemented and verified locally)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `2e6594a` (T025 HANDOFF commit) plus the local migration commit described in H0143; CI evidence pending for that commit.
+- **Last verified HEAD:** `e15ee76` (Material 3 migration, T056/T057, prototype shell) with three-OS CI run `46884487141`; T026 is committed after it in the commit that carries this entry.
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
-- **Working tree:** the migration is committed (see H0143); no unrelated owner edits remain. `.planning/` stays untracked.
-- **Active task:** T058 remains open: custom Execution Timeline and Pointer Graph components plus their component/integration tests. T056 and T057 are implemented and marked complete.
-- **Current phase:** Phase 9 Material 3 work brought forward ahead of T026 by the owner; T001–T025 remain complete as work items.
-- **Overall status:** T001–T025 complete; T056 and T057 complete; T058 integration verified, custom execution components outstanding. Local verification: 61 tests, `fmt`, `clippy -D warnings`, launch smoke.
-- **Current objective:** finish T058's AveLoop-owned execution components on the Material shell that now renders the prototype layout.
-- **Disk:** 14 GB free (94% used) after the 0.12 rebuild; `target/` was cleaned once because 2.5 GB could not hold the upgrade.
+- **Working tree:** T026 is committed in this checkpoint; `.planning/` stays untracked.
+- **Active task:** T027 is next: bind buffers to source revisions and mark a trace stale when its source diverges. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
+- **Current phase:** Phase 4 (User Story 1) — T001–T026 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
+- **Overall status:** 62 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean. T026 adds C/C++ grammars and extension-based highlighter selection to the existing editor.
+- **Current objective:** T027 buffer/revision binding over the T025 editor and the T026 highlighter.
+- **Disk:** 14 GB free (94% used); `target/` was cleaned once during the 0.12 upgrade and has been reused since.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
 
 ## Immediate Next Action
 
-**Coordinated framework migration (USER-CONFIRMED 2026-12-02), then the prototype UI.**
+**T027 — bind buffers to source revisions; preserve trace provenance and mark a trace stale when its
+source diverges.**
 
-Order authorized by the owner:
-
-1. Upgrade the toolchain to Rust 1.100.1 (required by `gpui-kit-material` 0.5.0).
-2. Move the framework baseline to `gpui-kit` 0.12.0 / `gpui-base` 0.12.0 / `gpui-fast` 0.1.20 and add
-   `gpui-kit-material = "=0.5.0"` (`default-features = false`). Resolve the GPUI Pre activation that
-   `gpui-kit-material` 0.5.0 causes through its default-enabled `gpui-kit`/`gpui-base` dependencies
-   before building. No duplicate `gpui-fast`.
-3. Build, run the existing tests (T025 editor regression included), and use CI for Linux, Windows and
-   macOS evidence.
-4. Bring T056–T058 forward: semantic tokens, Material primitives, library integration. T059–T060 stay
-   later.
-5. Then implement the pending owner UI request: mirror `prototype/index.html` and add the top-bar
-   **File** menu (Open File / Save / Save As) whose Open File uses the operating system chooser.
+Context: the owner-authorized framework migration, Material 3 shell, prototype layout, File menu, and
+native dialogs are complete (H0142, H0143). T026 is complete (H0145). T058 stays partially open
+because its custom Execution Timeline and Pointer Graph components need the visualization data model
+from T072 and T036–T038; building them earlier would invent domain types. T059–T060 stay later.
 
 Do not delete `target/` unless the disk check shows cleanup is required; the owner does not accept
 pre-emptive cache deletion as a dependency requirement.
 
-**2026-11-26 — AGENT-PROPOSED (not user-confirmed):** T025 added Open/Save As through the house
-`WindowExt::open_dialog` path prompt because the pinned stack has no native file dialog.
-Overwriting an existing file has no confirmation step, and the prompt is only exercised headlessly
-for the untitled-document guard. A native picker or an overwrite confirmation needs an explicit
-owner decision.
+**2026-11-26 — SUPERSEDED by H0143 (2026-12-02):** T025's Open/Save As used the house
+`WindowExt::open_dialog` path prompt because the pinned stack then had no native file dialog. The
+0.12 stack implements `cx.prompt_for_paths` / `cx.prompt_for_new_path` natively on macOS, Windows,
+and Linux, and the shell now uses them. Overwrite confirmation is still absent.
 
 **2026-11-26 — AGENT-PROPOSED (not user-confirmed):** T024 was scoped as layout composition only.
 The five regions are composed with region labels, the existing synthetic preview buffer and demo
@@ -232,13 +223,14 @@ Verified this session: `f259ead` exists locally and on the remote, the tree is c
 | T023 complete | Application discovery use cases + `ProjectSource` port + `std::fs` adapter; 55 tests across 14 suites; `tasks.md` T023 checked; `complete.md` regenerated one line |
 | T024 complete | Native five-region workspace composition (Editor, Inspector, Transport, Visualization, Output) with region labels and shared theme tokens; 57 tests across 14 suites; `tasks.md` T024 checked; `complete.md` regenerated one line |
 | T025 complete | `gpui-kit` `EditorState` mounted as the editing engine; document path/saved-text tracking, unsaved indicator from the live buffer, Open/Save/Save As through a path prompt, `ProjectWriter` port + `std::fs` adapter, `Ctrl+S`/`Cmd+S`; 60 tests across 15 suites; `tasks.md` T025 checked; `complete.md` regenerated one line |
+| T026 complete | `gpui-kit` `tree-sitter-c`/`tree-sitter-cpp` features register the grammars; the editor gets `set_highlighter("c"/"cpp")` from the document extension (demo buffer is `cpp`); direct `tree-sitter` aligned to 0.26.13 because Cargo allows only one package per `links = "tree-sitter"`; 62 tests; T013 probe still passes on the downgraded core; `tasks.md` T026 checked; `complete.md` regenerated one line |
 | Verification scripts relocated | Probes moved from `src/bin/` to `verification/T0XX/`; four explicit `[[bin]]` targets; CI path filters and recorded paths updated | commit `0f2d6e4`; HANDOFF H0100 |
 
 ## Active and Pending Work
 
 - **Phase 2:** complete; gate met with residuals recorded in
   `docs/feasibility/t016-t019-gate-closure.md`.
-- **Phase 3:** complete (T016–T022). **Phase 4:** in progress — T025 implemented, T026 next.
+- **Phase 3:** complete (T016–T022). **Phase 4:** in progress — T026 implemented, T027 next.
 - **Residual 1:** the MSVC + CDB inspection path is not verified end to end. CDB writes
   prompts and `dv`/`dx`/`k` output to the console buffer, which redirection on
   `windows-2022` does not capture, and the child's own output reached the captured file
@@ -247,9 +239,9 @@ Verified this session: `f259ead` exists locally and on the remote, the tree is c
 - **Residual 2:** GPUI input, focus, clipboard, and resize are Linux-verified only;
   macOS and Windows are verified for build and runtime launch.
 - **Residual 3:** Wayland clipboard read returns `None` (no `wl-clipboard`).
-- **T014 follow-ups:** enable `tree-sitter-c`/`tree-sitter-cpp` passthrough features, map
-  M3 variant names, build the execution timeline and pointer graph, stress-test the
-  editor.
+- **T014 follow-ups:** ~~enable `tree-sitter-c`/`tree-sitter-cpp` passthrough features~~ (done in
+  T026), map M3 variant names, build the execution timeline and pointer graph (blocked on the
+  visualization data model, T072/T036–T038), stress-test the editor.
 - **Integration:** `origin/main` lacks `589b7e2` and later; no merge authorized.
 
 ## T022 Implementation Impact
@@ -473,6 +465,10 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | `tests/editor_tests.rs` | new | Open/edit/undo/save/Save As/untitled-save coverage over fake ports | 2 passed |
 | `tests/discovery_fs_tests.rs` | modified | Real-filesystem `FileSystemWriter` round trip and error case | 2 passed |
 | `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T025 `[x]` | Verified |
+| `Cargo.toml`, `Cargo.lock` | modified | T026: enable `tree-sitter-c`/`tree-sitter-cpp`; align `tree-sitter` to 0.26.13 for the `links` constraint | Build, T013 probe, `cargo tree -d` |
+| `src/presentation/workspace.rs` | modified | T026: `language_for_path` extension mapping and `set_highlighter` on creation and on open | Unit test; launch smoke |
+| `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T026 `[x]` | Verified |
+| `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated; one-line diff | Verified |
 | `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated with the verified rule; one-line diff | Verified |
 
 ## GitHub Activity
@@ -642,6 +638,14 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T025 `complete.md` regeneration | PASS — the documented rule reproduces the pre-edit file byte-identically; post-edit diff is exactly the T025 line | H0140 |
 | T025 three-OS CI | PASS — run `45835879528`, head `ba43f37`, all three jobs success | H0141 |
 | Disk headroom during T025 | PASS — 8.5 GB free after the build (97% used); no cleanup, `target/` left intact | H0140 |
+| Material migration three-OS CI | PASS — run `46884487141`, head `e15ee76`, Linux and Windows success, macOS success | H0144 |
+| T013 grammar verification after the core downgrade | PASS — workflow run `46884487230` green before the change; `cargo run --bin t013_verify` 4/4 PASS on `tree-sitter 0.26.13` locally | H0144, H0145 |
+| T026 grammar features and highlighter selection | PASS — `tree-sitter-c`/`tree-sitter-cpp` resolve through `gpui-kit`; extension mapping unit test (`c`, `h`, `cpp`, `cc`, `cxx`, `hpp`, `hh`, `hxx`, unknown) | H0145 |
+| T026 duplicate `tree-sitter` resolution | PASS — Cargo rejects two `links = "tree-sitter"` packages; direct dependency lowered 0.27.2 → 0.26.13, matching `gpui-component`; `cargo tree -d` shows no tree-sitter duplicate and no `gpui-pre` | H0145 |
+| T026 tests | PASS — `cargo test --lib --tests` = 62 passed (61 before, +1 extension mapping) | H0145 |
+| T026 formatting, lint, build | PASS — `cargo fmt --all -- --check`; `cargo clippy --lib --tests -- -D warnings`; `cargo build --lib --bin aveloop` | H0145 |
+| T026 launch smoke | PASS (Linux only) — `timeout 8 ./target/debug/aveloop` under Wayland exited 124 with the window up, no panic and no highlighter warning | H0145 |
+| T026 `complete.md` regeneration | PASS — the documented rule reproduces the pre-edit file byte-identically; post-edit diff is exactly the T026 line | H0145 |
 
 ## Failed Attempts
 
@@ -1700,3 +1704,22 @@ Entries H0001–H0099 record the project and review sessions. Entry timestamps a
 7. Continue from **Immediate Next Action**.
 
 If this file conflicts with verified repository evidence, the repository wins. Correct this file and record the discrepancy in the Activity Log.
+
+- [H0144] [2026-12-02] [CI] Material 3 migration verified on three operating systems.
+  - Run `46884487141`, head `e15ee76`, workflow `CI`, conclusion `success`; jobs `success` on Linux x86_64, Windows x86_64, and macOS arm64, each running `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo build --lib --bin aveloop`, `cargo test --lib --tests`.
+  - The T013 grammar workflow run `46884487230` also concluded `success` on all three operating systems at the same head.
+  - `origin/feat/gpui-kit-fast` equals `e15ee76`; the working tree then held only the uncommitted T026 start.
+  - Gate for the migration and T056/T057 is met. Next action: T026.
+
+- [H0145] [2026-12-02] [CODE] T026 Tree-sitter C/C++ parsing and syntax highlighting.
+  - Authorization: the next unchecked task in `tasks.md` after T025. The owner's migration instruction brought T056–T058 forward; it did not change T026's scope.
+  - **Grammar registration:** `gpui-kit` features `tree-sitter-c` and `tree-sitter-cpp` are enabled; `gpui-component` 0.12 registers both grammars and the editor's highlighter factory consumes them. No grammar, parser, or highlighting code was written in AveLoop.
+  - **Resolution (VERIFIED-FACT):** Cargo refused the graph with `package tree-sitter links to the native library tree-sitter, but it conflicts with a previous package`. `gpui-component` needs `^0.26.13`; the direct dependency was 0.27.2, used only by the T013 verification bin. The direct dependency is now `0.26.13`, so one core is linked; `tree-sitter-c` 0.24.2 and `tree-sitter-cpp` 0.23.4 already satisfied the component's ranges.
+  - **Selection:** `language_for_path` maps `.c` → `c` and `.h`/`.cpp`/`.cc`/`.cxx`/`.hpp`/`.hh`/`.hxx` → `cpp`; anything else (Rust, Go, extensionless) stays plain text, matching the Alpha unknown-extension rule. `.h` uses the C++ grammar because it also parses C headers; the product's ambiguous-identity rule is unchanged. The untitled demo buffer is highlighted as `cpp` because `DEMO_SOURCE` is C++.
+  - **Wiring:** `Workspace::with_ports` sets the demo highlighter once; `set_document` resolves the language from the opened path before creating the fresh `EditorState`, so opening another file switches grammar and an unknown extension drops highlighting.
+  - **Tests:** new inline `presentation::workspace::tests::selects_the_alpha_grammar_by_extension` covers every mapped extension and two unknown cases. `cargo test --lib --tests` = 62 passed (61 before).
+  - **Verification:** `cargo fmt --all -- --check`; `cargo clippy --lib --tests -- -D warnings`; `cargo build --lib --bin aveloop`; `cargo run --bin t013_verify` = 4/4 PASS on the downgraded core; `cargo tree -d` shows no `tree-sitter` duplicate and `gpui-pre` remains absent; `timeout 8 ./target/debug/aveloop` under Wayland exited 124 with the window up, no panic, no highlighter warning.
+  - **Limits:** highlighting is verified structurally (features registered, language selected, window stays up); no automated assertion reads rendered highlight spans. macOS and Windows highlighting is covered only by build and tests, not by a visual check.
+  - `tasks.md` T026 marked `[x]`; `complete.md` regenerated after proving the documented rule reproduces the pre-edit file byte-identically; the post-edit diff is exactly the T026 line.
+  - Not staged: `.planning/`.
+  - Next action: T027 buffer/revision binding and trace staleness.

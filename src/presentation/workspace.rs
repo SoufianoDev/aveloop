@@ -21,6 +21,9 @@ actions!(aveloop_workspace, [SaveDocument]);
 
 const KEY_CONTEXT: &str = "AveLoopWorkspace";
 
+/// The demo buffer is C++; an untitled document has no extension to infer from.
+const DEMO_LANGUAGE: &str = "cpp";
+
 const DEMO_SOURCE: &str = r#"#include <iostream>
 
 int main() {
@@ -40,6 +43,16 @@ const SAVE_KEY: &str = "cmd-s";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new(SAVE_KEY, SaveDocument, Some(KEY_CONTEXT))]);
+}
+
+/// Alpha has Tree-sitter grammars for C and C++ only; any other extension stays plain text.
+/// `.h` is ambiguous, and the C++ grammar also parses C headers.
+fn language_for_path(path: &Path) -> Option<&'static str> {
+    match path.extension().and_then(|extension| extension.to_str()) {
+        Some("c") => Some("c"),
+        Some("h" | "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx") => Some("cpp"),
+        _ => None,
+    }
 }
 
 /// The five regions the Alpha workspace composes. Each one owns a later task; T024 only
@@ -135,6 +148,7 @@ impl Workspace {
 
         let editor =
             cx.new(|cx| EditorState::new(window, cx).default_value(DEMO_SOURCE.to_string()));
+        editor.update(cx, |state, cx| state.set_highlighter(DEMO_LANGUAGE, cx));
         let slider = cx.new(|_| {
             SliderState::new()
                 .min(0.)
@@ -290,7 +304,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let language = path.as_deref().and_then(language_for_path);
         let editor = cx.new(|cx| EditorState::new(window, cx).default_value(text.clone()));
+        if let Some(language) = language {
+            editor.update(cx, |state, cx| state.set_highlighter(language, cx));
+        }
         self._editor_events = cx.subscribe(&editor, |_, _, _: &InputEvent, cx| cx.notify());
         self.editor = editor;
         self.document = Document { path, saved: text };
@@ -851,4 +869,22 @@ fn demo_trace() -> ExecutionTrace {
         reason: StopReason::Exited(0),
     });
     trace
+}
+
+#[cfg(test)]
+mod tests {
+    use super::language_for_path;
+    use std::path::Path;
+
+    #[test]
+    fn selects_the_alpha_grammar_by_extension() {
+        assert_eq!(language_for_path(Path::new("main.c")), Some("c"));
+        assert_eq!(language_for_path(Path::new("main.h")), Some("cpp"));
+        assert_eq!(language_for_path(Path::new("main.cpp")), Some("cpp"));
+        assert_eq!(language_for_path(Path::new("main.cc")), Some("cpp"));
+        assert_eq!(language_for_path(Path::new("main.cxx")), Some("cpp"));
+        assert_eq!(language_for_path(Path::new("main.hpp")), Some("cpp"));
+        assert_eq!(language_for_path(Path::new("main.rs")), None);
+        assert_eq!(language_for_path(Path::new("Makefile")), None);
+    }
 }
