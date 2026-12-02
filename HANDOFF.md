@@ -4,18 +4,18 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (T026 Tree-sitter C/C++ highlighting implemented and verified locally)
+- **Last updated:** 2026-12-02 (T026 Tree-sitter C/C++ highlighting verified on three operating systems)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `e15ee76` (Material 3 migration, T056/T057, prototype shell) with three-OS CI run `46884487141`; T026 is committed after it in the commit that carries this entry.
+- **Last verified HEAD:** `c945cc1` (T026 grammar assertions) with three-OS CI run `46887989537`; the earlier material-migration head `e15ee76` passed run `46884487141`.
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
-- **Working tree:** T026 is committed in this checkpoint; `.planning/` stays untracked.
+- **Working tree:** clean except this checkpoint; `.planning/` stays untracked.
 - **Active task:** T027 is next: bind buffers to source revisions and mark a trace stale when its source diverges. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
 - **Current phase:** Phase 4 (User Story 1) — T001–T026 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
 - **Overall status:** 62 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean. T026 adds C/C++ grammars and extension-based highlighter selection to the existing editor.
 - **Current objective:** T027 buffer/revision binding over the T025 editor and the T026 highlighter.
-- **Disk:** 14 GB free (94% used); `target/` was cleaned once during the 0.12 upgrade and has been reused since.
+- **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
 
@@ -31,6 +31,13 @@ from T072 and T036–T038; building them earlier would invent domain types. T059
 
 Do not delete `target/` unless the disk check shows cleanup is required; the owner does not accept
 pre-emptive cache deletion as a dependency requirement.
+
+**T027 entry point (VERIFIED-FACT, 2026-12-02):** `SourceBuffer` (`src/domain/buffer.rs`) holds only
+`file_path` and `content` — no revision identity — and `ExecutionTrace` (`src/domain/execution.rs`)
+records points but no source/build provenance. T027 therefore starts in the domain layer: give the
+buffer a content-derived revision identity and bind a trace to the revision it was captured against,
+then expose the comparison the editor uses to mark the mapping stale. Governing text: INV-007,
+FR-006, FR-008, FR-045 (`spec.md` §3, §6). Do not add a UI marker until the comparison exists.
 
 **2026-11-26 — SUPERSEDED by H0143 (2026-12-02):** T025's Open/Save As used the house
 `WindowExt::open_dialog` path prompt because the pinned stack then had no native file dialog. The
@@ -646,6 +653,7 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T026 formatting, lint, build | PASS — `cargo fmt --all -- --check`; `cargo clippy --lib --tests -- -D warnings`; `cargo build --lib --bin aveloop` | H0145 |
 | T026 launch smoke | PASS (Linux only) — `timeout 8 ./target/debug/aveloop` under Wayland exited 124 with the window up, no panic and no highlighter warning | H0145 |
 | T026 `complete.md` regeneration | PASS — the documented rule reproduces the pre-edit file byte-identically; post-edit diff is exactly the T026 line | H0145 |
+| T026 three-OS CI | PASS — run `46887989537` at head `c945cc1`: Linux x86_64, Windows x86_64, and macOS arm64 all `success` on `fmt`, `clippy -D warnings`, build, and tests; grammar probe run `46893863610` also `success` on all three | H0147 |
 
 ## Failed Attempts
 
@@ -1723,3 +1731,18 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - `tasks.md` T026 marked `[x]`; `complete.md` regenerated after proving the documented rule reproduces the pre-edit file byte-identically; the post-edit diff is exactly the T026 line.
   - Not staged: `.planning/`.
   - Next action: T027 buffer/revision binding and trace staleness.
+
+- [H0146] [2026-12-02] [ENV] Disk exhausted during T026 verification; package-scoped cleanup applied.
+  - Trigger: the host volume fell to 866 MB free (100% used) after the local test builds, below what any further build needs.
+  - Diagnosis: `target/` was 33 GiB. `target/debug/build/aveloop/` alone held 23 GiB because Cargo stages a full copy of each test executable and binary (about 900 MB each) under `build/aveloop/<hash>/out/`; `target/debug/aveloop` is a 911 MB debug binary, so a full `cargo test --lib --tests` multiplies it per test target.
+  - Action: `cargo clean -p aveloop` removed 3600 files / 28.2 GiB. Dependencies (9.7 GiB of `gpui`/`wgpu` artifacts) were kept, so the next build recompiles only this package.
+  - Result: 24 GB free (90% used). No source, planning, dependency-cache, or unrelated repository file was touched; `~/.cargo/registry` and the 544 KiB Trash were left alone.
+  - Limit for the next agent: `cargo clean -p aveloop` is the recovery, not `cargo clean`; a full clean costs the 9.7 GiB dependency rebuild. Repeated full test runs will regrow the staged copies.
+
+- [H0147] [2026-12-02] [CI] T026 verified on three operating systems; Issue #26 reconciled.
+  - Run `46887989537`, head `c945cc1`, workflow `CI`: `success` on Linux x86_64, Windows x86_64, and macOS arm64, each running `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo build --lib --bin aveloop`, `cargo test --lib --tests`.
+  - Grammar probe run `46893863610` (workflow dispatch at the same head): `success` on all three, so `tree-sitter` 0.26.13 plus the C and C++ grammar crates build and parse on macOS and Windows too.
+  - Queue behaviour worth knowing: the macOS job was cancelled twice at exactly 15 minutes with 0 steps and an empty `runner_name`. The repo is public (no billing), GitHub status was operational, and no newer run shared the `concurrency` group, so it was not quota or concurrency. The dispatched T013 macOS job acquired a runner in under a minute and the queued CI macOS job started the moment that job finished. **This account effectively allows one concurrent macOS runner; a macOS job queued behind another macOS job is cancelled after 15 minutes rather than waiting.** Retry a cancelled macOS job after the other finishes instead of changing the workflow.
+  - `gh run rerun --failed` reruns only the cancelled job and preserves the run ID, so per-OS evidence stays in one run.
+  - Issue #26 (`Spec Kit task: T026`) received the evidence comment and was closed. Commits: `bd1681b` (feature), `c945cc1` (editor grammar assertions).
+  - Gate for T026 is met on all three targets. Next action: T027.
