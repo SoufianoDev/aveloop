@@ -77,7 +77,7 @@ All compiler and debugger verification uses toolchains already installed on each
 - [x] T024 [US1] Implement native GPUI workspace composition for editor, visualization, inspector, transport, and output regions.
 - [x] T025 [US1] Implement the bounded native editor: text input, cursor, selection, editing, undo/redo, clipboard, line numbers, save, and unsaved state.
 - [x] T026 [US1] Integrate Tree-sitter C/C++ parsing and syntax highlighting.
-- [ ] T027 [US1] Bind buffers to source revisions; preserve trace provenance and mark a trace stale when its source diverges.
+- [x] T027 [US1] Bind buffers to source revisions; preserve trace provenance and mark a trace stale when its source diverges.
 - [ ] T028 [US1] Verify open-workspace/create-project/edit/save/reopen and keyboard/focus behavior on all three platforms, including a multi-project workspace with distinct descriptors and a mixed-language project.
 
 **Acceptance:** users can create/open a project and edit/save C17 and C++20 source in the native application on all Alpha targets.

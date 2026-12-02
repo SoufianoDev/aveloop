@@ -4,17 +4,17 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (T026 Tree-sitter C/C++ highlighting verified on three operating systems)
+- **Last updated:** 2026-12-02 (T027 source revisions and stale-trace state)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `d90cd8a` (T026 handoff record) on top of `c945cc1`, whose three-OS CI run `46887989537` passed; the earlier material-migration head `e15ee76` passed run `46884487141`.
+- **Last verified HEAD:** `0033fb3` (T026 handoff record, three-OS CI run `46896081150` green); T027 is committed in the checkpoint that carries this entry.
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
 - **Working tree:** clean and pushed; `.planning/` stays untracked.
-- **Active task:** T027 is next: bind buffers to source revisions and mark a trace stale when its source diverges. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
-- **Current phase:** Phase 4 (User Story 1) — T001–T026 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
-- **Overall status:** 62 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147). Issue #26 is closed.
-- **Current objective:** T027 buffer/revision binding over the T025 editor and the T026 highlighter.
+- **Active task:** T028 is next: verify open-workspace/create-project/edit/save/reopen and keyboard/focus behavior on all three platforms, including a multi-project workspace and a mixed-language project. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
+- **Current phase:** Phase 4 (User Story 1) — T001–T027 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
+- **Overall status:** 64 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). Issues #26 and #27 are closed.
+- **Current objective:** T028 end-to-end editing verification on all three platforms.
 - **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
@@ -32,12 +32,12 @@ from T072 and T036–T038; building them earlier would invent domain types. T059
 Do not delete `target/` unless the disk check shows cleanup is required; the owner does not accept
 pre-emptive cache deletion as a dependency requirement.
 
-**T027 entry point (VERIFIED-FACT, 2026-12-02):** `SourceBuffer` (`src/domain/buffer.rs`) holds only
-`file_path` and `content` — no revision identity — and `ExecutionTrace` (`src/domain/execution.rs`)
-records points but no source/build provenance. T027 therefore starts in the domain layer: give the
-buffer a content-derived revision identity and bind a trace to the revision it was captured against,
-then expose the comparison the editor uses to mark the mapping stale. Governing text: INV-007,
-FR-006, FR-008, FR-045 (`spec.md` §3, §6). Do not add a UI marker until the comparison exists.
+**T027 result and its limit (VERIFIED-FACT, 2026-12-02):** `SourceBuffer::revision()` returns a
+content-derived `SourceRevision` (FNV-1a, stable across processes); `ExecutionTrace::bind_source`
+records `TraceSource { path, revision }` and `is_stale_for(&SourceBuffer)` reports staleness only for
+the same path at a different revision. No UI marker was added: the trace panel renders a synthetic
+preview, and binding fake provenance to it would misrepresent the demo. The first real capture
+(T044+) binds through `bind_source` and can surface `is_stale_for` directly.
 
 **2026-11-26 — SUPERSEDED by H0143 (2026-12-02):** T025's Open/Save As used the house
 `WindowExt::open_dialog` path prompt because the pinned stack then had no native file dialog. The
@@ -231,13 +231,14 @@ Verified this session: `f259ead` exists locally and on the remote, the tree is c
 | T024 complete | Native five-region workspace composition (Editor, Inspector, Transport, Visualization, Output) with region labels and shared theme tokens; 57 tests across 14 suites; `tasks.md` T024 checked; `complete.md` regenerated one line |
 | T025 complete | `gpui-kit` `EditorState` mounted as the editing engine; document path/saved-text tracking, unsaved indicator from the live buffer, Open/Save/Save As through a path prompt, `ProjectWriter` port + `std::fs` adapter, `Ctrl+S`/`Cmd+S`; 60 tests across 15 suites; `tasks.md` T025 checked; `complete.md` regenerated one line |
 | T026 complete | `gpui-kit` `tree-sitter-c`/`tree-sitter-cpp` features register the grammars; the editor gets `set_highlighter("c"/"cpp")` from the document extension (demo buffer is `cpp`); direct `tree-sitter` aligned to 0.26.13 because Cargo allows only one package per `links = "tree-sitter"`; 62 tests; T013 probe still passes on the downgraded core; `tasks.md` T026 checked; `complete.md` regenerated one line |
+| T027 complete | `SourceRevision` (FNV-1a content identity) on `SourceBuffer`; `ExecutionTrace` records `TraceSource { path, revision }` via `bind_source`, exposes `source()`, and answers `is_stale_for(buffer)` only for the same path at a different revision; provenance survives the serde round trip and older traces without it still decode; 64 tests; `tasks.md` T027 checked; `complete.md` regenerated one line |
 | Verification scripts relocated | Probes moved from `src/bin/` to `verification/T0XX/`; four explicit `[[bin]]` targets; CI path filters and recorded paths updated | commit `0f2d6e4`; HANDOFF H0100 |
 
 ## Active and Pending Work
 
 - **Phase 2:** complete; gate met with residuals recorded in
   `docs/feasibility/t016-t019-gate-closure.md`.
-- **Phase 3:** complete (T016–T022). **Phase 4:** in progress — T026 implemented, T027 next.
+- **Phase 3:** complete (T016–T022). **Phase 4:** in progress — T027 implemented, T028 next.
 - **Residual 1:** the MSVC + CDB inspection path is not verified end to end. CDB writes
   prompts and `dv`/`dx`/`k` output to the console buffer, which redirection on
   `windows-2022` does not capture, and the child's own output reached the captured file
@@ -477,6 +478,12 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T026 `[x]` | Verified |
 | `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated; one-line diff | Verified |
 | `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated with the verified rule; one-line diff | Verified |
+| `src/domain/buffer.rs` | modified | T027: `SourceRevision` (FNV-1a content identity) and `SourceBuffer::revision()` | Domain tests |
+| `src/domain/execution.rs` | modified | T027: `TraceSource`, `bind_source`, `source()`, `is_stale_for()`; serde default keeps older traces decodable | Domain tests; JSON round trip |
+| `src/domain/mod.rs` | modified | T027: export `SourceRevision` and `TraceSource` | Compiles |
+| `tests/domain_tests.rs` | modified | T027: revision tracking and trace staleness coverage | 6 passed |
+| `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T027 `[x]` | Verified |
+| `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated; one-line diff | Verified |
 
 ## GitHub Activity
 
@@ -654,6 +661,12 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T026 launch smoke | PASS (Linux only) — `timeout 8 ./target/debug/aveloop` under Wayland exited 124 with the window up, no panic and no highlighter warning | H0145 |
 | T026 `complete.md` regeneration | PASS — the documented rule reproduces the pre-edit file byte-identically; post-edit diff is exactly the T026 line | H0145 |
 | T026 three-OS CI | PASS — run `46887989537` at head `c945cc1`: Linux x86_64, Windows x86_64, and macOS arm64 all `success` on `fmt`, `clippy -D warnings`, build, and tests; grammar probe run `46893863610` also `success` on all three | H0147 |
+| T027 revision identity | PASS — equal content yields an equal `SourceRevision`, a whitespace edit changes it, and the value is process-stable (FNV-1a, not `DefaultHasher`) | H0148 |
+| T027 trace provenance and staleness | PASS — an unbound trace is never stale; a trace bound to `main.cpp` is fresh against the same content, stale against an edited buffer of the same path, and not stale for a different path; provenance survives JSON round trip and traces without a `source` field still decode | H0148 |
+| T027 formatting, lint, build | PASS — `cargo fmt --all -- --check`; `cargo clippy --lib --tests -- -D warnings`; `cargo build --lib --bin aveloop` | H0148 |
+| T027 tests | PASS — `cargo test --lib --tests` = 64 passed (62 before, +2) | H0148 |
+| T027 launch smoke | PASS (Linux only) — `timeout 8 ./target/debug/aveloop` under Wayland exited 124 with the window up and no panic | H0148 |
+| T027 `complete.md` regeneration | PASS — the `\n` + source + `\n` block rule reproduces the pre-edit file byte-identically; post-edit diff is exactly the T027 line | H0148 |
 
 ## Failed Attempts
 
@@ -1746,3 +1759,13 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - `gh run rerun --failed` reruns only the cancelled job and preserves the run ID, so per-OS evidence stays in one run.
   - Issue #26 (`Spec Kit task: T026`) received the evidence comment and was closed. Commits: `bd1681b` (feature), `c945cc1` (editor grammar assertions).
   - Gate for T026 is met on all three targets. Next action: T027.
+
+- [H0148] [2026-12-02] [CODE] T027 source revisions and stale-trace state.
+  - Authorization: the next unchecked task in `tasks.md` after T026. Scope is the Phase 4 work item "source revision tracking and stale-trace state"; no product scope changed.
+  - **Revision identity:** `SourceRevision` is a 64-bit FNV-1a digest of the buffer content (`src/domain/buffer.rs`). Content-derived, so equal content yields an equal revision and a whitespace edit changes it. FNV-1a was chosen over `DefaultHasher` because the latter is documented as unstable across releases; a persisted trace must not change identity when the toolchain moves. `SourceBuffer::revision()` computes it from the buffer's own content.
+  - **Provenance:** `ExecutionTrace::bind_source(path, revision)` records `TraceSource { path, revision }`; `source()` returns it; `is_stale_for(&SourceBuffer)` is true only when the buffer holds the same path at a different revision. A different path is not a stale mapping, and a trace without provenance is never reported stale because there is no revision to invalidate.
+  - **Serialization:** `source` is `#[serde(default)]`, so traces written before T027 still decode; the JSON round trip preserves provenance (tested).
+  - **No UI marker, deliberately:** the Inspector trace panel renders a synthetic preview (`demo_trace`), not a captured session. Binding invented provenance to it would state a capture that never happened, which INV-007 forbids. The first real capture (T044+) binds through `bind_source` and surfaces `is_stale_for` directly.
+  - Tests: 64 passed (`cargo test --lib --tests`, +2). `fmt`, `clippy -D warnings`, `cargo build --lib --bin aveloop` clean. Wayland launch smoke exit 124, no panic.
+  - Local test runs used `CARGO_PROFILE_TEST_DEBUG=0` to avoid the per-target staging cost recorded in H0146; disk stayed at or above 17 GB free.
+  - `tasks.md` T027 checked; `complete.md` regenerated with the `\n` + source + `\n` block rule (pre-edit file reproduced byte-identically). Issue #27 commented and closed. Next action: T028.

@@ -1,4 +1,6 @@
-use aveloop::domain::{ExecutionPoint, ExecutionTrace, SessionState, SourceBuffer, StopReason};
+use aveloop::domain::{
+    ExecutionPoint, ExecutionTrace, SessionState, SourceBuffer, SourceRevision, StopReason,
+};
 
 #[test]
 fn test_source_buffer_line_count() {
@@ -101,4 +103,47 @@ fn test_execution_trace_deserialization_validates_cursor() {
     assert!(decoded.current().is_none());
     assert!(!decoded.step_backward());
     assert!(!decoded.step_forward());
+}
+
+#[test]
+fn test_source_revision_tracks_content() {
+    let buffer = SourceBuffer::new("main.cpp", "int main() {}");
+    assert_eq!(buffer.revision(), SourceRevision::of("int main() {}"));
+    assert_ne!(buffer.revision(), SourceRevision::of("int main() { }"));
+    assert_ne!(
+        buffer.revision(),
+        SourceBuffer::new("main.cpp", "int main() { return 0; }").revision()
+    );
+}
+
+#[test]
+fn test_trace_staleness_follows_the_captured_revision() {
+    let buffer = SourceBuffer::new("main.cpp", "int main() {}");
+    let mut trace = ExecutionTrace::new();
+    assert!(
+        !trace.is_stale_for(&buffer),
+        "a trace without provenance has no revision to invalidate"
+    );
+
+    trace.bind_source("main.cpp", buffer.revision());
+    assert!(!trace.is_stale_for(&buffer));
+
+    let edited = SourceBuffer::new("main.cpp", "int main() { return 1; }");
+    assert!(trace.is_stale_for(&edited));
+
+    let other = SourceBuffer::new("other.cpp", "int main() {}");
+    assert!(
+        !trace.is_stale_for(&other),
+        "a different file is not a stale mapping"
+    );
+
+    let encoded = serde_json::to_string(&trace).unwrap();
+    let decoded: ExecutionTrace = serde_json::from_str(&encoded).unwrap();
+    assert_eq!(decoded.source(), trace.source());
+    assert!(decoded.is_stale_for(&edited));
+
+    let mut legacy: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+    legacy.as_object_mut().unwrap().remove("source");
+    let legacy: ExecutionTrace = serde_json::from_value(legacy).unwrap();
+    assert!(legacy.source().is_none());
 }
