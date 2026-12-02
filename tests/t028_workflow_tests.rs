@@ -39,11 +39,18 @@ sources = ["main.cpp", "helper.c"]
 
 /// Two projects with their own descriptors; `beta` mixes C and C++ sources.
 fn fixture_root() -> PathBuf {
+    // Windows resolves the system clock to ~15 ms, so two tests starting together can read the
+    // same timestamp; the counter keeps their roots apart.
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
         .as_nanos();
-    let root = std::env::temp_dir().join(format!("aveloop-t028-{}-{stamp}", std::process::id()));
+    let sequence = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!(
+        "aveloop-t028-{}-{stamp}-{sequence}",
+        std::process::id()
+    ));
 
     for (name, manifest, sources) in [
         ("alpha", ALPHA_MANIFEST, vec![("main.c", C_SOURCE)]),
