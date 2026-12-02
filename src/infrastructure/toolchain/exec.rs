@@ -7,7 +7,8 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use super::BuildPlan;
 
@@ -15,6 +16,9 @@ use super::BuildPlan;
 pub const CAPTURE_LIMIT: usize = 1 << 20;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
+
+/// How long to wait for a pipe to reach end-of-file after the child is gone.
+const DRAIN_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Default)]
 pub struct Cancellation {
@@ -175,39 +179,77 @@ fn run_step(step: &super::BuildStep, cancellation: &Cancellation) -> StepOutput 
         program: step.program.clone(),
         arguments: step.arguments.clone(),
         outcome,
-        stdout: stdout.map(join_reader).unwrap_or_default(),
-        stderr: stderr.map(join_reader).unwrap_or_default(),
+        stdout: stdout.as_ref().map(drain).unwrap_or_default(),
+        stderr: stderr.as_ref().map(drain).unwrap_or_default(),
     }
 }
 
+struct Capture {
+    buffer: Vec<u8>,
+    truncated: bool,
+    finished: bool,
+}
+
 /// Drains a pipe on its own thread so a full pipe can never block the child.
-fn read_pipe(mut pipe: impl Read + Send + 'static) -> std::thread::JoinHandle<String> {
+fn read_pipe(mut pipe: impl Read + Send + 'static) -> Arc<Mutex<Capture>> {
+    let capture = Arc::new(Mutex::new(Capture {
+        buffer: Vec::new(),
+        truncated: false,
+        finished: false,
+    }));
+
+    let writer = Arc::clone(&capture);
     std::thread::spawn(move || {
-        let mut buffer = Vec::new();
         let mut chunk = [0u8; 8192];
-        let mut truncated = false;
         loop {
             match pipe.read(&mut chunk) {
                 Ok(0) => break,
                 Ok(read) => {
-                    let room = CAPTURE_LIMIT.saturating_sub(buffer.len());
-                    let take = read.min(room);
-                    buffer.extend_from_slice(&chunk[..take]);
-                    if take < read {
-                        truncated = true;
+                    if let Ok(mut capture) = writer.lock() {
+                        let room = CAPTURE_LIMIT.saturating_sub(capture.buffer.len());
+                        let take = read.min(room);
+                        capture.buffer.extend_from_slice(&chunk[..take]);
+                        if take < read {
+                            capture.truncated = true;
+                        }
                     }
                 }
                 Err(_) => break,
             }
         }
-        let mut text = String::from_utf8_lossy(&buffer).into_owned();
-        if truncated {
-            text.push_str("\n[output truncated by AveLoop]");
+        if let Ok(mut capture) = writer.lock() {
+            capture.finished = true;
         }
-        text
-    })
+    });
+
+    capture
 }
 
-fn join_reader(reader: std::thread::JoinHandle<String>) -> String {
-    reader.join().unwrap_or_default()
+/// Takes what was captured, waiting briefly for end-of-file.
+///
+/// shortcut: on Windows, killing a child does not kill its children, and a grandchild keeps the
+/// inherited pipe open. The reader is therefore detached after the drain window instead of
+/// joined, so a cancelled build returns promptly. Upgrade to a job object when the compiler's
+/// children must be killed too.
+fn drain(capture: &Arc<Mutex<Capture>>) -> String {
+    let deadline = Instant::now() + DRAIN_TIMEOUT;
+    loop {
+        let finished = capture
+            .lock()
+            .map(|capture| capture.finished)
+            .unwrap_or(true);
+        if finished || Instant::now() >= deadline {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    let Ok(capture) = capture.lock() else {
+        return String::new();
+    };
+    let mut text = String::from_utf8_lossy(&capture.buffer).into_owned();
+    if capture.truncated {
+        text.push_str("\n[output truncated by AveLoop]");
+    }
+    text
 }

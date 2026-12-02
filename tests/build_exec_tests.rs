@@ -295,3 +295,32 @@ fn a_real_plan_from_the_planner_builds_and_runs() {
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "built");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(unix)]
+#[test]
+fn cancellation_does_not_wait_for_grandchildren_holding_the_pipe() {
+    let root = unique_root();
+    // `sh` leaves `sleep` and `cat` running with the inherited pipe, which is what a Windows
+    // compiler does with cc1/as/ld.
+    let plan = plan_with(&root, vec![step("sh", &["-c", "sleep 60 | cat"])]);
+    let cancellation = Arc::new(Cancellation::new());
+
+    let worker = {
+        let plan = plan.clone();
+        let cancellation = Arc::clone(&cancellation);
+        std::thread::spawn(move || execute(&plan, &cancellation))
+    };
+
+    std::thread::sleep(Duration::from_millis(200));
+    let cancelled_at = Instant::now();
+    cancellation.cancel();
+    let run = worker.join().expect("worker");
+
+    assert_eq!(run.status, BuildStatus::Cancelled);
+    assert!(
+        cancelled_at.elapsed() < Duration::from_secs(10),
+        "cancellation took {:?}",
+        cancelled_at.elapsed()
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
