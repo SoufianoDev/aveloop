@@ -1918,8 +1918,8 @@ All compiler and debugger verification uses toolchains already installed on each
 
 - [x] T029 [US2] Implement platform C/C++ compiler discovery — project configuration, `CC`/`CXX`, `cc`/`c++` alias resolution, GCC/G++, Apple Clang, MSVC, MinGW-w64 — with version/target reporting and platform prerequisite diagnostics.
 - [x] T030 [US2] Implement deterministic C17/C++20 compiler command construction from the resolved build target (source membership, per-source language, toolchain requirement, and target build configuration) for the discovered compiler family, including debug profile and provenance, without assuming one language or one entry source per project.
-- [ ] T031 [US2] Implement build process execution, cancellation, stdout/stderr capture, exit status, and cleanup.
-- [ ] T032 [US2] Map compiler diagnostics to source locations where available and distinguish build, launch, and runtime failures.
+- [x] T031 [US2] Implement build process execution, cancellation, stdout/stderr capture, exit status, and cleanup.
+- [x] T032 [US2] Map compiler diagnostics to source locations where available and distinguish build, launch, and runtime failures.
 - [ ] T033 [US2] Implement explicit launch consent and clear disclosure that Alpha programs run locally with the user's OS permissions and are not sandboxed.
 - [ ] T034 [US2] Verify real C17 and C++20 sample builds and failed-build behavior with the per-platform toolchains on Linux, Windows, and macOS.
 
