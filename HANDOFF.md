@@ -4,17 +4,17 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-02 (T027 source revisions and stale-trace state)
+- **Last updated:** 2026-12-02 (T028 workspace and project opening implemented; three-OS verification pending)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `af96087` (T027) — Linux and Windows CI green; macOS CI leg could not acquire a runner (H0148). `0033fb3` passed three-OS run `46896081150`.
+- **Last verified HEAD:** `afe97f6` (T027 gap record) — Linux and Windows CI green; macOS CI leg could not acquire a runner for any run after 13:54 UTC (H0148, H0149). T028 is committed in the checkpoint that carries this entry.
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
 - **Working tree:** clean and pushed; `.planning/` stays untracked.
-- **Active task:** T028 is next: verify open-workspace/create-project/edit/save/reopen and keyboard/focus behavior on all three platforms, including a multi-project workspace and a mixed-language project. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
-- **Current phase:** Phase 4 (User Story 1) — T001–T027 complete; T056/T057 complete; T058 framework integration verified, custom components outstanding.
-- **Overall status:** 64 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). Issues #26 and #27 are closed.
-- **Current objective:** T028 end-to-end editing verification on all three platforms.
+- **Active task:** T028 verification. The capability now exists (H0149): File → Open Workspace…, File → New Project…, a workspace sidebar listing projects/targets/sources, and real-filesystem tests for the multi-project, mixed-language workflow. T028 stays unchecked until three-OS CI proves it, and the macOS runner queue has been starving since 13:54 UTC. T058 remains partially open because its custom Execution Timeline and Pointer Graph components need the visualization data model (T072, T036–T038).
+- **Current phase:** Phase 4 (User Story 1) — T001–T027 complete; T028 implemented, verification pending; T056/T057 complete; T058 framework integration verified, custom components outstanding.
+- **Overall status:** 67 tests pass; `fmt`, `clippy -D warnings`, build, and launch smoke are clean; T026's C/C++ grammars and extension-based highlighter selection are verified on Linux, Windows, and macOS (H0147); T027 adds content-derived source revisions and trace staleness (H0148). Issues #26 and #27 are closed.
+- **Current objective:** T028 three-platform verification evidence (Linux/Windows CI plus the starved macOS leg).
 - **Disk:** 24 GB free (90% used). A full local `cargo test --lib --tests` stages a copy of every test executable and binary under `target/debug/build/aveloop/*/out/`, which reached ~28 GiB; `cargo clean -p aveloop` reclaimed it while keeping the 9.7 GiB dependency set. The owner's rule stands: check first, clean only when the build cannot proceed.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
@@ -232,6 +232,7 @@ Verified this session: `f259ead` exists locally and on the remote, the tree is c
 | T025 complete | `gpui-kit` `EditorState` mounted as the editing engine; document path/saved-text tracking, unsaved indicator from the live buffer, Open/Save/Save As through a path prompt, `ProjectWriter` port + `std::fs` adapter, `Ctrl+S`/`Cmd+S`; 60 tests across 15 suites; `tasks.md` T025 checked; `complete.md` regenerated one line |
 | T026 complete | `gpui-kit` `tree-sitter-c`/`tree-sitter-cpp` features register the grammars; the editor gets `set_highlighter("c"/"cpp")` from the document extension (demo buffer is `cpp`); direct `tree-sitter` aligned to 0.26.13 because Cargo allows only one package per `links = "tree-sitter"`; 62 tests; T013 probe still passes on the downgraded core; `tasks.md` T026 checked; `complete.md` regenerated one line |
 | T027 complete | `SourceRevision` (FNV-1a content identity) on `SourceBuffer`; `ExecutionTrace` records `TraceSource { path, revision }` via `bind_source`, exposes `source()`, and answers `is_stale_for(buffer)` only for the same path at a different revision; provenance survives the serde round trip and older traces without it still decode; 64 tests; `tasks.md` T027 checked; `complete.md` regenerated one line |
+| T028 implemented (verification pending) | File → Open Workspace… runs discovery on the chosen directory; File → New Project… writes a standalone `ave.toml` plus `main.c` and opens it; a 220px Workspace sidebar lists projects → targets → sources and opens a source on click; `ProjectWriter::create_dir_all` added so the presentation never touches `std::fs`; real-filesystem tests cover two projects with their own descriptors, a mixed C/C++ target, edit/save/reopen, focus and typed input | 67 tests; Wayland smoke |
 | Verification scripts relocated | Probes moved from `src/bin/` to `verification/T0XX/`; four explicit `[[bin]]` targets; CI path filters and recorded paths updated | commit `0f2d6e4`; HANDOFF H0100 |
 
 ## Active and Pending Work
@@ -482,6 +483,11 @@ exercised headlessly for the untitled guard; the real dialog is launch-verified 
 | `src/domain/execution.rs` | modified | T027: `TraceSource`, `bind_source`, `source()`, `is_stale_for()`; serde default keeps older traces decodable | Domain tests; JSON round trip |
 | `src/domain/mod.rs` | modified | T027: export `SourceRevision` and `TraceSource` | Compiles |
 | `tests/domain_tests.rs` | modified | T027: revision tracking and trace staleness coverage | 6 passed |
+| `src/presentation/workspace.rs` | modified | T028: Open Workspace…, New Project…, workspace sidebar, `open_workspace`/`create_project` | 67 tests; smoke |
+| `src/application/ports.rs` | modified | T028: `ProjectWriter::create_dir_all` so project creation stays behind the port | Compiles; tests |
+| `src/infrastructure/fs_source.rs` | modified | T028: `create_dir_all` adapter | New-project test |
+| `tests/editor_tests.rs` | modified | T028: fake writers implement `create_dir_all` | 2 passed |
+| `tests/t028_workflow_tests.rs` | new | T028: real-filesystem multi-project, mixed-language, edit/save/reopen, new-project coverage | 3 passed |
 | `specs/001-ave-loop-alpha/tasks.md` | modified | Mark T027 `[x]` | Verified |
 | `specs/001-ave-loop-alpha/complete.md` | modified | Regenerated; one-line diff | Verified |
 
@@ -667,6 +673,12 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T027 tests | PASS — `cargo test --lib --tests` = 64 passed (62 before, +2) | H0148 |
 | T027 launch smoke | PASS (Linux only) — `timeout 8 ./target/debug/aveloop` under Wayland exited 124 with the window up and no panic | H0148 |
 | T027 `complete.md` regeneration | PASS — the `\n` + source + `\n` block rule reproduces the pre-edit file byte-identically; post-edit diff is exactly the T027 line | H0148 |
+| T028 workspace discovery in the app | PASS — `open_workspace` on a two-project fixture yields both projects with their own `ave.toml` descriptors, no discovery problems, and `beta` keeps both `main.cpp` and `helper.c` in one target | H0149 |
+| T028 edit/save/reopen on a real filesystem | PASS — open `alpha/main.c`, focus the editor, type, save, read the file back, reopen: content matches the saved text and the dirty flag clears | H0149 |
+| T028 mixed-language grammar selection | PASS — `alpha/main.c` → `c`, `beta/main.cpp` → `cpp`, `beta/helper.c` → `c` in the same project | H0149 |
+| T028 new project creation | PASS — writes `version = 1`, `mode = "standalone"`, a `main.c` target, opens the project and its source | H0149 |
+| T028 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, build clean; 67 tests (+3) | H0149 |
+| T028 three-OS verification | PENDING — headless workflow tests run in the CI matrix; macOS has not acquired a runner since 13:54 UTC, so T028 stays unchecked until it does | H0148, H0149 |
 | T027 three-OS CI | PARTIAL — run `46898842474` at `af96087`: Linux and Windows `success`; macOS job cancelled after 15 minutes queued with no runner acquired (twice). Retry outstanding; no macOS-specific code in the change | H0148 |
 
 ## Failed Attempts
@@ -1771,3 +1783,12 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - Local test runs used `CARGO_PROFILE_TEST_DEBUG=0` to avoid the per-target staging cost recorded in H0146; disk stayed at or above 17 GB free.
   - **Three-OS CI: PARTIAL.** Run `46898842474` at head `af96087`: Linux x86_64 and Windows x86_64 `success`; the macOS arm64 job never acquired a runner and was cancelled after 15 minutes queued, twice (attempts at 14:06 and 14:23 UTC), with no other run in this repository competing for it. The T027 change is pure `std` + `serde` domain code with a JSON round-trip test, so no platform-specific path exists, but macOS is **not** verified for this commit. Retry the macOS leg when a runner is available; T028 is the task that must produce macOS editing evidence regardless.
   - `tasks.md` T027 checked; `complete.md` regenerated with the `\n` + source + `\n` block rule (pre-edit file reproduced byte-identically). Issue #27 commented and closed. Next action: T028.
+
+- [H0149] [2026-12-02] [CODE] T028 workspace/project opening implemented; verification pending.
+  - Authorization: owner chose "wire it, then verify" for T028 after the agent reported that the UI had no Open Workspace or Create Project capability. That decision is USER-CONFIRMED for this scope; it is not inferred from the task text alone.
+  - **What exists now:** `File → Open Workspace…` prompts for a directory and runs the existing `application::discovery::open_workspace` with `LanguageRegistry::alpha()` and default bounds. `File → New Project…` prompts for a new path, writes a standalone `ave.toml` (`version = 1`, `mode = "standalone"`, one executable target with `main.c`), writes `main.c`, then opens the project and its source. A 220px Workspace sidebar lists projects → targets → sources; clicking a source opens it in the editor with the existing path-based grammar selection.
+  - **Layering:** project creation needed directory creation, so `ProjectWriter` gained `create_dir_all` with the `std::fs` implementation in `src/infrastructure/fs_source.rs`. The presentation layer still never touches the filesystem directly.
+  - **Tests:** `tests/t028_workflow_tests.rs` builds a real temporary workspace with two projects that each own a descriptor, where `beta` mixes `main.cpp` and `helper.c` in one target. It opens the workspace, asserts both projects and the mixed target, opens `alpha/main.c`, focuses the editor, types, saves, reads the file back, reopens, and checks grammar selection for `c`/`cpp`/`c`. A second test creates a project through `create_project`. 67 tests total (+3).
+  - **Local gates:** `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo build --lib --bin aveloop`, `cargo test --lib --tests` (67), Wayland launch smoke exit 124 with no panic. Disk stayed at or above 16 GB free.
+  - **Not done, deliberately:** `tasks.md` T028 stays unchecked and Issue #28 stays open until the headless workflow tests pass on Linux, Windows, and macOS in CI. The macOS leg has not acquired a runner since 13:54 UTC (H0148), so the task is implemented but not verified to its own wording. No manual desktop pass was substituted for CI evidence.
+  - Next action: watch the CI run for this commit; on a green macOS leg, check T028, regenerate `complete.md`, comment and close Issue #28. If macOS stays starved, record the gap and keep T028 open.

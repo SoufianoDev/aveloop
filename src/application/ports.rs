@@ -33,9 +33,11 @@ pub trait ProjectSource {
     fn read_text(&self, file: &Path) -> Result<String, SourceError>;
 }
 
-/// Write access, used only when the user saves a document.
+/// Write access, used when the user saves a document or creates a project.
 pub trait ProjectWriter {
     fn write_text(&self, file: &Path, text: &str) -> Result<(), SourceError>;
+
+    fn create_dir_all(&self, directory: &Path) -> Result<(), SourceError>;
 }
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]

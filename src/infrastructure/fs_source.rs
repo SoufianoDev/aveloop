@@ -47,4 +47,9 @@ impl ProjectWriter for FileSystemWriter {
     fn write_text(&self, file: &Path, text: &str) -> Result<(), SourceError> {
         std::fs::write(file, text).map_err(|error| SourceError::new(file, error.to_string()))
     }
+
+    fn create_dir_all(&self, directory: &Path) -> Result<(), SourceError> {
+        std::fs::create_dir_all(directory)
+            .map_err(|error| SourceError::new(directory, error.to_string()))
+    }
 }

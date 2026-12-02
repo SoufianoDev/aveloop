@@ -13,8 +13,9 @@ use gpui_kit_material::components::{
     ButtonVariant, MaterialButton, MaterialMenu, MaterialMenuItem, MaterialSlider, MenuPopup,
 };
 
+use crate::application::discovery::{self, Discovery};
 use crate::application::ports::{ProjectSource, ProjectWriter};
-use crate::domain::{ExecutionPoint, ExecutionTrace, SessionState, StopReason};
+use crate::domain::{ExecutionPoint, ExecutionTrace, LanguageRegistry, SessionState, StopReason};
 use crate::infrastructure::{FileSystemSource, FileSystemWriter};
 
 actions!(aveloop_workspace, [SaveDocument]);
@@ -23,6 +24,14 @@ const KEY_CONTEXT: &str = "AveLoopWorkspace";
 
 /// The demo buffer is C++; an untitled document has no extension to infer from.
 const DEMO_LANGUAGE: &str = "cpp";
+
+const NEW_PROJECT_SOURCE: &str = r#"#include <stdio.h>
+
+int main(void) {
+    printf("Hello from AveLoop\n");
+    return 0;
+}
+"#;
 
 const DEMO_SOURCE: &str = r#"#include <iostream>
 
@@ -115,6 +124,7 @@ pub struct Workspace {
     source: Box<dyn ProjectSource>,
     writer: Box<dyn ProjectWriter>,
     notice: Option<String>,
+    opened: Option<Discovery>,
     demo_trace: ExecutionTrace,
     session_state: SessionState,
     slider: Entity<SliderState>,
@@ -167,6 +177,7 @@ impl Workspace {
             source,
             writer,
             notice: None,
+            opened: None,
             demo_trace,
             session_state: SessionState::Idle,
             _slider_events: cx.subscribe(&slider, |this, _, event: &SliderEvent, cx| {
@@ -198,6 +209,107 @@ impl Workspace {
             Err(error) => self.notice = Some(error.to_string()),
         }
         cx.notify();
+    }
+
+    pub fn opened_workspace(&self) -> Option<&Discovery> {
+        self.opened.as_ref()
+    }
+
+    /// Loads a directory as a workspace. Discovery only: nothing is written.
+    pub fn open_workspace(&mut self, root: &Path, cx: &mut Context<Self>) {
+        let opened = discovery::open_workspace(
+            self.source.as_ref(),
+            &LanguageRegistry::alpha(),
+            vec![root.to_path_buf()],
+            Vec::new(),
+        );
+        match opened {
+            Ok(opened) => {
+                self.notice = (!opened.problems.is_empty())
+                    .then(|| format!("{} discovery problem(s)", opened.problems.len()));
+                self.opened = Some(opened);
+            }
+            Err(error) => self.notice = Some(error.to_string()),
+        }
+        cx.notify();
+    }
+
+    /// Creates a standalone project with one C target, then opens it.
+    pub fn create_project(&mut self, root: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let name = root
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("project")
+            .to_string();
+        let manifest = format!(
+            "version = 1\nmode = \"standalone\"\nname = \"{name}\"\n\n[[target]]\nname = \"{name}\"\nkind = \"executable\"\nentry = \"main.c\"\nsources = [\"main.c\"]\n"
+        );
+        let created = self
+            .writer
+            .create_dir_all(root)
+            .and_then(|()| self.writer.write_text(&root.join("ave.toml"), &manifest))
+            .and_then(|()| {
+                self.writer
+                    .write_text(&root.join("main.c"), NEW_PROJECT_SOURCE)
+            });
+        match created {
+            Ok(()) => {
+                self.open_workspace(root, cx);
+                self.open_path(&root.join("main.c"), window, cx);
+            }
+            Err(error) => self.notice = Some(error.to_string()),
+        }
+        cx.notify();
+    }
+
+    fn open_workspace_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Open Workspace".into()),
+        });
+        cx.spawn_in(window, async move |workspace, cx| {
+            let outcome = receiver.await;
+            let _ = workspace.update_in(cx, |workspace, _window, cx| match outcome {
+                Ok(Ok(Some(paths))) => {
+                    if let Some(path) = paths.into_iter().next() {
+                        workspace.open_workspace(&path, cx);
+                    }
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(error)) => {
+                    workspace.notice = Some(error.to_string());
+                    cx.notify();
+                }
+                Err(error) => {
+                    workspace.notice = Some(error.to_string());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn new_project_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let directory = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let receiver = cx.prompt_for_new_path(&directory, Some("untitled"));
+        cx.spawn_in(window, async move |workspace, cx| {
+            let outcome = receiver.await;
+            let _ = workspace.update_in(cx, |workspace, window, cx| match outcome {
+                Ok(Ok(Some(path))) => workspace.create_project(&path, window, cx),
+                Ok(Ok(None)) => {}
+                Ok(Err(error)) => {
+                    workspace.notice = Some(error.to_string());
+                    cx.notify();
+                }
+                Err(error) => {
+                    workspace.notice = Some(error.to_string());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -413,9 +525,28 @@ impl Workspace {
         let open = cx.entity().downgrade();
         let save = open.clone();
         let save_as = open.clone();
+        let open_workspace = open.clone();
+        let new_project = open.clone();
 
         let menu = MaterialMenu::new("file-menu-items")
             .width(220.)
+            .item(
+                MaterialMenuItem::new("Open Workspace…").on_click(move |_, window, cx| {
+                    if let Some(workspace) = open_workspace.upgrade() {
+                        workspace.update(cx, |workspace, cx| {
+                            workspace.open_workspace_dialog(window, cx)
+                        });
+                    }
+                }),
+            )
+            .item(
+                MaterialMenuItem::new("New Project…").on_click(move |_, window, cx| {
+                    if let Some(workspace) = new_project.upgrade() {
+                        workspace
+                            .update(cx, |workspace, cx| workspace.new_project_dialog(window, cx));
+                    }
+                }),
+            )
             .item(
                 MaterialMenuItem::new("Open File…").on_click(move |_, window, cx| {
                     if let Some(workspace) = open.upgrade() {
@@ -445,6 +576,67 @@ impl Workspace {
                 .child("File"),
             menu,
         )
+    }
+
+    fn workspace_region(&self, cx: &mut Context<Self>) -> Div {
+        let mut body = div().flex().flex_col().gap(px(2.)).p(px(8.));
+        match &self.opened {
+            Some(opened) => {
+                for project in opened.workspace.projects() {
+                    body = body.child(
+                        div()
+                            .text_xs()
+                            .font_bold()
+                            .text_color(cx.theme().foreground)
+                            .child(project.name.clone()),
+                    );
+                    for target in &project.targets {
+                        body = body.child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(target.name.clone()),
+                        );
+                        for source in &target.sources {
+                            let path = project.root.join(source);
+                            body =
+                                body.child(
+                                    MaterialButton::new(SharedString::from(format!(
+                                        "source-{}",
+                                        path.display()
+                                    )))
+                                    .variant(ButtonVariant::Text)
+                                    .child(source.display().to_string())
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.open_path(&path, window, cx);
+                                    })),
+                                );
+                        }
+                    }
+                }
+            }
+            None => {
+                body = body.child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(
+                        "File → Open Workspace… loads a folder. File → New Project… creates one.",
+                    ),
+                );
+            }
+        }
+
+        div()
+            .flex()
+            .flex_col()
+            .w(px(220.))
+            .h_full()
+            .overflow_hidden()
+            .border_r_1()
+            .border_color(cx.theme().border)
+            .child(self.region_title("Workspace", None, cx))
+            .child(body)
     }
 
     fn editor_region(&self, cx: &mut Context<Self>) -> Div {
@@ -792,6 +984,7 @@ impl Render for Workspace {
                     .flex_1()
                     .w_full()
                     .overflow_hidden()
+                    .child(self.workspace_region(cx))
                     .child(self.editor_region(cx))
                     .child(self.visualization_region(cx))
                     .child(self.inspector_region(cx)),

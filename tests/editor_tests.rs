@@ -47,6 +47,10 @@ impl ProjectSource for FakeStore {
 }
 
 impl ProjectWriter for FakeStore {
+    fn create_dir_all(&self, _: &Path) -> Result<(), SourceError> {
+        Ok(())
+    }
+
     fn write_text(&self, file: &Path, text: &str) -> Result<(), SourceError> {
         self.writes
             .borrow_mut()
@@ -76,6 +80,10 @@ impl ProjectSource for Shared {
 }
 
 impl ProjectWriter for Shared {
+    fn create_dir_all(&self, _: &Path) -> Result<(), SourceError> {
+        Ok(())
+    }
+
     fn write_text(&self, file: &Path, text: &str) -> Result<(), SourceError> {
         self.0.write_text(file, text)
     }
