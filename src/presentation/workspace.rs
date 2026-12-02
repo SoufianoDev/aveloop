@@ -2,13 +2,16 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::base::StyledExt;
 use gpui_kit::component::{
-    button::Button,
-    input::{Editor, EditorState, Input, InputEvent, InputState},
+    input::{Editor, EditorState, InputEvent},
+    slider::{SliderEvent, SliderState},
     status_bar::StatusBar,
     tag::Tag,
-    ActiveTheme, WindowExt,
+    ActiveTheme,
 };
 use gpui_kit::*;
+use gpui_kit_material::components::{
+    ButtonVariant, MaterialButton, MaterialMenu, MaterialMenuItem, MaterialSlider, MenuPopup,
+};
 
 use crate::application::ports::{ProjectSource, ProjectWriter};
 use crate::domain::{ExecutionPoint, ExecutionTrace, SessionState, StopReason};
@@ -17,6 +20,18 @@ use crate::infrastructure::{FileSystemSource, FileSystemWriter};
 actions!(aveloop_workspace, [SaveDocument]);
 
 const KEY_CONTEXT: &str = "AveLoopWorkspace";
+
+const DEMO_SOURCE: &str = r#"#include <iostream>
+
+int main() {
+    int sum = 0;
+    for (int i = 0; i < 3; ++i) {
+        sum += i;
+    }
+    std::cout << "Sum: " << sum << std::endl;
+    return 0;
+}
+"#;
 
 #[cfg(not(target_os = "macos"))]
 const SAVE_KEY: &str = "ctrl-s";
@@ -58,6 +73,27 @@ impl Region {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InspectorTab {
+    Vars,
+    Stack,
+    Heap,
+    Trace,
+}
+
+impl InspectorTab {
+    const ALL: [Self; 4] = [Self::Vars, Self::Stack, Self::Heap, Self::Trace];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Vars => "Vars",
+            Self::Stack => "Stack",
+            Self::Heap => "Heap",
+            Self::Trace => "Trace",
+        }
+    }
+}
+
 pub struct Workspace {
     editor: Entity<EditorState>,
     // Dropping the subscription would stop the header and status bar repainting on edits.
@@ -68,17 +104,14 @@ pub struct Workspace {
     notice: Option<String>,
     demo_trace: ExecutionTrace,
     session_state: SessionState,
+    slider: Entity<SliderState>,
+    _slider_events: Subscription,
+    inspector: InspectorTab,
 }
 
 struct Document {
     path: Option<PathBuf>,
     saved: String,
-}
-
-#[derive(Clone, Copy)]
-enum FilePrompt {
-    Open,
-    SaveAs,
 }
 
 impl Workspace {
@@ -97,85 +130,39 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let initial_code = r#"#include <iostream>
+        let demo_trace = demo_trace();
+        let last_step = demo_trace.points().len().saturating_sub(1) as f32;
 
-int main() {
-    int sum = 0;
-    for (int i = 0; i < 3; ++i) {
-        sum += i;
-    }
-    std::cout << "Sum: " << sum << std::endl;
-    return 0;
-}
-"#
-        .to_string();
-
-        // Synthetic fixture for the UI preview, independent of debugger sessions.
-        let mut demo_trace = ExecutionTrace::new();
-        demo_trace.push(ExecutionPoint {
-            step_index: 0,
-            file: "main.cpp".into(),
-            line: 4,
-            column: 9,
-            reason: StopReason::Breakpoint(4),
+        let editor =
+            cx.new(|cx| EditorState::new(window, cx).default_value(DEMO_SOURCE.to_string()));
+        let slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(last_step)
+                .step(1.)
+                .default_value(last_step)
         });
-        demo_trace.push(ExecutionPoint {
-            step_index: 1,
-            file: "main.cpp".into(),
-            line: 5,
-            column: 19,
-            reason: StopReason::Step,
-        });
-        demo_trace.push(ExecutionPoint {
-            step_index: 2,
-            file: "main.cpp".into(),
-            line: 6,
-            column: 9,
-            reason: StopReason::Step,
-        });
-        demo_trace.push(ExecutionPoint {
-            step_index: 3,
-            file: "main.cpp".into(),
-            line: 5,
-            column: 29,
-            reason: StopReason::Step,
-        });
-        demo_trace.push(ExecutionPoint {
-            step_index: 4,
-            file: "main.cpp".into(),
-            line: 6,
-            column: 9,
-            reason: StopReason::Step,
-        });
-        demo_trace.push(ExecutionPoint {
-            step_index: 5,
-            file: "main.cpp".into(),
-            line: 8,
-            column: 5,
-            reason: StopReason::Step,
-        });
-        demo_trace.push(ExecutionPoint {
-            step_index: 6,
-            file: "main.cpp".into(),
-            line: 9,
-            column: 5,
-            reason: StopReason::Exited(0),
-        });
-
-        let editor = cx.new(|cx| EditorState::new(window, cx).default_value(initial_code.clone()));
 
         Self {
             _editor_events: cx.subscribe(&editor, |_, _, _: &InputEvent, cx| cx.notify()),
             editor,
             document: Document {
                 path: None,
-                saved: initial_code,
+                saved: DEMO_SOURCE.to_string(),
             },
             source,
             writer,
             notice: None,
             demo_trace,
             session_state: SessionState::Idle,
+            _slider_events: cx.subscribe(&slider, |this, _, event: &SliderEvent, cx| {
+                if let SliderEvent::Change(value) = event {
+                    this.seek_to(value.end().max(0.) as usize);
+                    cx.notify();
+                }
+            }),
+            slider,
+            inspector: InspectorTab::Vars,
         }
     }
 
@@ -201,7 +188,7 @@ int main() {
 
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.document.path.clone() else {
-            self.open_prompt(FilePrompt::SaveAs, window, cx);
+            self.save_as_dialog(window, cx);
             return;
         };
         self.write(&path, cx);
@@ -212,6 +199,73 @@ int main() {
             return;
         }
         self.write(path, cx);
+    }
+
+    /// Opens the operating system's file chooser and adopts the selected path.
+    fn open_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Open File".into()),
+        });
+        cx.spawn_in(window, async move |workspace, cx| {
+            let outcome = receiver.await;
+            let _ = workspace.update_in(cx, |workspace, window, cx| match outcome {
+                Ok(Ok(Some(paths))) => {
+                    if let Some(path) = paths.into_iter().next() {
+                        workspace.open_path(&path, window, cx);
+                    }
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(error)) => {
+                    workspace.notice = Some(error.to_string());
+                    cx.notify();
+                }
+                Err(error) => {
+                    workspace.notice = Some(error.to_string());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Opens the operating system's save panel and writes to the chosen path.
+    fn save_as_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let directory = self
+            .document
+            .path
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."));
+        let suggested = self
+            .document
+            .path
+            .as_deref()
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            .unwrap_or("main.c")
+            .to_string();
+        let receiver = cx.prompt_for_new_path(&directory, Some(&suggested));
+        cx.spawn_in(window, async move |workspace, cx| {
+            let outcome = receiver.await;
+            let _ = workspace.update_in(cx, |workspace, _window, cx| match outcome {
+                Ok(Ok(Some(path))) => workspace.save_as(&path, cx),
+                Ok(Ok(None)) => {}
+                Ok(Err(error)) => {
+                    workspace.notice = Some(error.to_string());
+                    cx.notify();
+                }
+                Err(error) => {
+                    workspace.notice = Some(error.to_string());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     fn write(&mut self, path: &Path, cx: &mut Context<Self>) {
@@ -243,46 +297,6 @@ int main() {
         self.notice = None;
     }
 
-    fn open_prompt(&mut self, mode: FilePrompt, window: &mut Window, cx: &mut Context<Self>) {
-        let seed = self
-            .document
-            .path
-            .as_ref()
-            .map(|path| path.display().to_string())
-            .unwrap_or_default();
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(seed));
-        let workspace = cx.entity().downgrade();
-        let focused_once = std::cell::Cell::new(true);
-
-        window.open_dialog(cx, move |dialog, window, cx| {
-            if focused_once.replace(false) {
-                input.focus_handle(cx).focus(window, cx);
-            }
-            let field = input.clone();
-            let workspace = workspace.clone();
-            dialog
-                .title(match mode {
-                    FilePrompt::Open => "Open File",
-                    FilePrompt::SaveAs => "Save As",
-                })
-                .child(Input::new(&input).w_full())
-                .on_ok(move |_, window, cx| {
-                    let path = PathBuf::from(field.read(cx).value().trim());
-                    if path.as_os_str().is_empty() {
-                        return false;
-                    }
-                    let Some(workspace) = workspace.upgrade() else {
-                        return true;
-                    };
-                    workspace.update(cx, |workspace, cx| match mode {
-                        FilePrompt::Open => workspace.open_path(&path, window, cx),
-                        FilePrompt::SaveAs => workspace.save_as(&path, cx),
-                    });
-                    true
-                })
-        });
-    }
-
     /// Returns the synthetic trace shown in the integration preview.
     pub fn trace(&self) -> &ExecutionTrace {
         &self.demo_trace
@@ -297,22 +311,69 @@ int main() {
         Region::ALL
     }
 
-    fn step_forward(&mut self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn seek_to(&mut self, index: usize) {
+        while self
+            .demo_trace
+            .current()
+            .is_some_and(|point| point.step_index > index)
+            && self.demo_trace.step_backward()
+        {}
+        while self
+            .demo_trace
+            .current()
+            .is_some_and(|point| point.step_index < index)
+            && self.demo_trace.step_forward()
+        {}
+    }
+
+    fn sync_slider(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let index = self
+            .demo_trace
+            .current()
+            .map(|point| point.step_index)
+            .unwrap_or(0) as f32;
+        self.slider
+            .update(cx, |slider, cx| slider.set_value(index, window, cx));
+    }
+
+    fn step_forward(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.demo_trace.step_forward() {
+            self.sync_slider(window, cx);
             cx.notify();
         }
     }
 
-    fn step_backward(&mut self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn step_backward(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.demo_trace.step_backward() {
+            self.sync_slider(window, cx);
             cx.notify();
         }
     }
 
-    fn region_title(&self, region: Region, cx: &mut Context<Self>) -> Div {
-        div()
+    fn seek(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.seek_to(index);
+        self.sync_slider(window, cx);
+        cx.notify();
+    }
+
+    fn reset_demo(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_document(None, DEMO_SOURCE.to_string(), window, cx);
+        self.seek_to(0);
+        self.sync_slider(window, cx);
+        self.session_state = SessionState::Idle;
+        cx.notify();
+    }
+
+    fn focus_editor(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = self.editor.read(cx).focus_handle(cx);
+        handle.focus(window, cx);
+    }
+
+    fn region_title(&self, label: &'static str, trailing: Option<AnyElement>, cx: &App) -> Div {
+        let mut title = div()
             .flex()
             .items_center()
+            .justify_between()
             .px(px(12.))
             .h(px(28.))
             .border_b_1()
@@ -322,8 +383,50 @@ int main() {
                     .text_xs()
                     .font_bold()
                     .text_color(cx.theme().muted_foreground)
-                    .child(region.label()),
+                    .child(label),
+            );
+        if let Some(trailing) = trailing {
+            title = title.child(trailing);
+        }
+        title
+    }
+
+    fn file_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let open = cx.entity().downgrade();
+        let save = open.clone();
+        let save_as = open.clone();
+
+        let menu = MaterialMenu::new("file-menu-items")
+            .width(220.)
+            .item(
+                MaterialMenuItem::new("Open File…").on_click(move |_, window, cx| {
+                    if let Some(workspace) = open.upgrade() {
+                        workspace.update(cx, |workspace, cx| workspace.open_file(window, cx));
+                    }
+                }),
             )
+            .item(
+                MaterialMenuItem::new("Save").on_click(move |_, window, cx| {
+                    if let Some(workspace) = save.upgrade() {
+                        workspace.update(cx, |workspace, cx| workspace.save(window, cx));
+                    }
+                }),
+            )
+            .item(
+                MaterialMenuItem::new("Save As…").on_click(move |_, window, cx| {
+                    if let Some(workspace) = save_as.upgrade() {
+                        workspace.update(cx, |workspace, cx| workspace.save_as_dialog(window, cx));
+                    }
+                }),
+            );
+
+        MenuPopup::new(
+            "file-menu",
+            MaterialButton::new("file-menu-trigger")
+                .variant(ButtonVariant::Text)
+                .child("File"),
+            menu,
+        )
     }
 
     fn editor_region(&self, cx: &mut Context<Self>) -> Div {
@@ -333,7 +436,7 @@ int main() {
             .path
             .as_ref()
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "untitled".to_string());
+            .unwrap_or_else(|| "main.c".to_string());
 
         div()
             .flex()
@@ -344,61 +447,34 @@ int main() {
             .border_r_1()
             .border_color(cx.theme().border)
             .child(
+                self.region_title(
+                    Region::Editor.label(),
+                    Some(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child("C")
+                            .into_any_element(),
+                    ),
+                    cx,
+                ),
+            )
+            .child(
                 div()
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .h(px(36.))
+                    .gap(px(6.))
+                    .h(px(30.))
                     .px(px(12.))
                     .border_b_1()
                     .border_color(cx.theme().border)
+                    .bg(cx.theme().tab_active)
+                    .child(div().text_xs().child(name))
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_bold()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(Region::Editor.label()),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .child(format!("{name}{}", if dirty { " ●" } else { "" })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(
-                                Button::new("btn-editor-open")
-                                    .outline()
-                                    .label("Open…")
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.open_prompt(FilePrompt::Open, window, cx)
-                                    })),
-                            )
-                            .child(
-                                Button::new("btn-editor-save")
-                                    .outline()
-                                    .label("Save")
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.save(window, cx)
-                                    })),
-                            )
-                            .child(
-                                Button::new("btn-editor-save-as")
-                                    .outline()
-                                    .label("Save As…")
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.open_prompt(FilePrompt::SaveAs, window, cx)
-                                    })),
-                            ),
+                            .text_xs()
+                            .text_color(cx.theme().primary)
+                            .child(if dirty { "●" } else { "" }),
                     ),
             )
             .child(
@@ -419,95 +495,130 @@ int main() {
             .map(|point| point.reason.clone())
             .unwrap_or(StopReason::Step);
 
+        let tabs = div()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .px(px(8.))
+            .h(px(40.))
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .children(InspectorTab::ALL.into_iter().map(|tab| {
+                let active = self.inspector == tab;
+                MaterialButton::new(("inspector-tab", tab as usize))
+                    .variant(if active {
+                        ButtonVariant::Tonal
+                    } else {
+                        ButtonVariant::Text
+                    })
+                    .child(tab.label())
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.inspector = tab;
+                        cx.notify();
+                    }))
+            }));
+
+        let body = match self.inspector {
+            InspectorTab::Vars => div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .p(px(12.))
+                .child(row(
+                    "Step",
+                    format!("{} / {}", step_idx + 1, self.demo_trace.points().len()),
+                ))
+                .child(row("Line", format!("{}", current_line)))
+                .child(row("Reason", format!("{:?}", reason))),
+            InspectorTab::Stack => div()
+                .p(px(12.))
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child("Stack frames appear when a debugger session records them."),
+            InspectorTab::Heap => div()
+                .p(px(12.))
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child("Heap allocations appear when a debugger session records them."),
+            InspectorTab::Trace => div().flex().flex_col().gap(px(4.)).p(px(12.)).children(
+                self.demo_trace.points().iter().map(|point| {
+                    let selected = point.step_index == step_idx;
+                    div()
+                        .text_xs()
+                        .text_color(if selected {
+                            cx.theme().foreground
+                        } else {
+                            cx.theme().muted_foreground
+                        })
+                        .child(format!(
+                            "{} · line {} · {:?}",
+                            point.step_index + 1,
+                            point.line,
+                            point.reason
+                        ))
+                }),
+            ),
+        };
+
         div()
             .flex()
             .flex_col()
             .w(px(320.))
             .h_full()
             .bg(cx.theme().secondary)
-            .child(self.region_title(Region::Inspector, cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .p(px(12.))
-                    .child(
-                        div()
-                            .flex()
-                            .justify_between()
-                            .text_xs()
-                            .child("Step:")
-                            .child(format!(
-                                "{} / {}",
-                                step_idx + 1,
-                                self.demo_trace.points().len()
-                            )),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .justify_between()
-                            .text_xs()
-                            .child("Line:")
-                            .child(format!("{}", current_line)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .justify_between()
-                            .text_xs()
-                            .child("Reason:")
-                            .child(format!("{:?}", reason)),
-                    ),
-            )
+            .child(tabs)
+            .child(body)
     }
 
     fn transport_region(&self, cx: &mut Context<Self>, step_idx: usize, total_steps: usize) -> Div {
         div()
             .flex()
             .items_center()
-            .justify_between()
+            .gap(px(8.))
             .w_full()
-            .h(px(44.))
+            .h(px(48.))
             .px(px(16.))
             .border_t_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().tab_bar)
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(12.))
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_bold()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(Region::Transport.label()),
-                    )
-                    .child(div().text_xs().child(format!(
-                        "Stop {} / {}",
-                        step_idx + 1,
-                        total_steps
-                    ))),
+                MaterialButton::new("btn-first")
+                    .variant(ButtonVariant::Text)
+                    .child("First")
+                    .on_click(
+                        cx.listener(|this, _: &ClickEvent, window, cx| this.seek(0, window, cx)),
+                    ),
+            )
+            .child(
+                MaterialButton::new("btn-step-back")
+                    .variant(ButtonVariant::Text)
+                    .child("Prev")
+                    .on_click(cx.listener(Self::step_backward)),
+            )
+            .child(
+                MaterialButton::new("btn-step-fwd")
+                    .child("Next")
+                    .on_click(cx.listener(Self::step_forward)),
+            )
+            .child(
+                MaterialButton::new("btn-last")
+                    .variant(ButtonVariant::Text)
+                    .child("Last")
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.seek(this.demo_trace.points().len().saturating_sub(1), window, cx)
+                    })),
+            )
+            .child(
+                div().flex().flex_1().min_w(px(120.)).child(
+                    MaterialSlider::new(&self.slider, "Execution step")
+                        .stops(true)
+                        .value_indicator(true),
+                ),
             )
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(
-                        Button::new("btn-step-back")
-                            .outline()
-                            .label("Step Back")
-                            .on_click(cx.listener(Self::step_backward)),
-                    )
-                    .child(
-                        Button::new("btn-step-fwd")
-                            .label("Step Forward")
-                            .on_click(cx.listener(Self::step_forward)),
-                    ),
+                    .text_xs()
+                    .child(format!("{} / {}", step_idx + 1, total_steps)),
             )
     }
 
@@ -521,7 +632,19 @@ int main() {
             .h_full()
             .border_r_1()
             .border_color(cx.theme().border)
-            .child(self.region_title(Region::Visualization, cx))
+            .child(self.region_title(
+                "Stack & memory",
+                Some(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(legend("pointer", cx.theme().primary))
+                        .child(legend("changed", cx.theme().warning))
+                        .into_any_element(),
+                ),
+                cx,
+            ))
             .child(
                 div()
                     .flex()
@@ -563,7 +686,7 @@ int main() {
             .flex_col()
             .flex_1()
             .h_full()
-            .child(self.region_title(Region::Output, cx))
+            .child(self.region_title("Console", None, cx))
             .child(
                 div().p(px(12.)).text_xs().text_color(cx.theme().muted_foreground).child(
                     "No program output yet. Standard output and standard error appear here after a run.",
@@ -606,6 +729,7 @@ impl Render for Workspace {
                     .h(px(48.))
                     .w_full()
                     .items_center()
+                    .justify_between()
                     .px(px(16.))
                     .border_b_1()
                     .border_color(border_color)
@@ -616,8 +740,32 @@ impl Render for Workspace {
                             .items_center()
                             .gap(px(12.))
                             .child(div().text_sm().font_bold().child("AveLoop"))
+                            .child(self.file_menu(cx))
                             .child(Tag::info().child("DEMO PREVIEW"))
                             .child(Tag::info().child(state_label)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(MaterialButton::new("btn-run").child("Run").on_click(
+                                cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.seek(0, window, cx)
+                                }),
+                            ))
+                            .child(
+                                MaterialButton::new("btn-edit-code")
+                                    .variant(ButtonVariant::Outlined)
+                                    .child("Edit code")
+                                    .on_click(cx.listener(Self::focus_editor)),
+                            )
+                            .child(
+                                MaterialButton::new("btn-reset-demo")
+                                    .variant(ButtonVariant::Text)
+                                    .child("Reset demo")
+                                    .on_click(cx.listener(Self::reset_demo)),
+                            ),
                     ),
             )
             .child(
@@ -627,6 +775,7 @@ impl Render for Workspace {
                     .w_full()
                     .overflow_hidden()
                     .child(self.editor_region(cx))
+                    .child(self.visualization_region(cx))
                     .child(self.inspector_region(cx)),
             )
             .child(self.transport_region(cx, step_idx, total_steps))
@@ -636,7 +785,6 @@ impl Render for Workspace {
                     .w_full()
                     .h(px(180.))
                     .overflow_hidden()
-                    .child(self.visualization_region(cx))
                     .child(self.output_region(cx)),
             )
             .child(
@@ -646,13 +794,61 @@ impl Render for Workspace {
                             .path
                             .as_ref()
                             .map(|path| path.display().to_string())
-                            .unwrap_or_else(|| "untitled".to_string()),
+                            .unwrap_or_else(|| "main.c".to_string()),
                     )
                     .right(
                         self.notice
                             .clone()
-                            .unwrap_or_else(|| "GPUI Fast | Night Owl | M3".to_string()),
+                            .unwrap_or_else(|| "GPUI Fast | Material 3 | Night Owl".to_string()),
                     ),
             )
     }
+}
+
+fn row(label: &'static str, value: String) -> Div {
+    div()
+        .flex()
+        .justify_between()
+        .text_xs()
+        .child(label)
+        .child(value)
+}
+
+fn legend(label: &'static str, color: Hsla) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .text_xs()
+        .child(div().size(px(6.)).rounded(px(3.)).bg(color))
+        .child(label)
+}
+
+fn demo_trace() -> ExecutionTrace {
+    // Synthetic fixture for the UI preview, independent of debugger sessions.
+    let mut trace = ExecutionTrace::new();
+    for (line, column) in [(4, 9), (5, 19), (6, 9), (5, 29), (6, 9)] {
+        trace.push(ExecutionPoint {
+            step_index: trace.points().len(),
+            file: "main.cpp".into(),
+            line,
+            column,
+            reason: StopReason::Step,
+        });
+    }
+    trace.push(ExecutionPoint {
+        step_index: trace.points().len(),
+        file: "main.cpp".into(),
+        line: 8,
+        column: 5,
+        reason: StopReason::Step,
+    });
+    trace.push(ExecutionPoint {
+        step_index: trace.points().len(),
+        file: "main.cpp".into(),
+        line: 9,
+        column: 5,
+        reason: StopReason::Exited(0),
+    });
+    trace
 }

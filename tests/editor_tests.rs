@@ -217,4 +217,8 @@ fn untitled_document_save_does_not_write_an_implicit_path(cx: &mut TestAppContex
     .unwrap();
 
     assert!(store.writes.borrow().is_empty());
+    assert!(
+        cx.did_prompt_for_new_path(),
+        "untitled save must ask the platform for a destination"
+    );
 }

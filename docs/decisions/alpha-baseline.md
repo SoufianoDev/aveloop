@@ -40,8 +40,9 @@ These are implementation selections required to make the Alpha executable. They 
 | Native GPUI editor for the bounded Alpha editing scope | No embedded browser editor; the editor is part of the product | `plan.md` §3.5 |
 | Tree-sitter for C/C++ syntax parsing/highlighting; no LSP in Alpha | Sufficient for highlighting without an LSP dependency | `plan.md` §8 |
 | Runtime memory visualization limited to debugger-observable/reachable entities and verified events | No allocation history the backend cannot supply | §6.4, `plan.md` §4.5 |
-| GPUI Kit and GPUI Fast adoption (`gpui-kit` v0.10.0 with `gpui-fast` v0.1.17) | Rich component library (M3 compatible) and retained-mode CPU reduction (73-88%) | `docs/feasibility/gpui-kit-fast-integration.md` |
-| GPUI Kit Material 0.2.0 adoption with `full` and `serde`, excluding `embedded-symbols` and `gpui-fast` (0.3.0 requires Kit/Base 0.11 and is not adopted) | Reuses a complete GPUI-native M3 component library without replacing Kit/Fast or embedding the full icon catalog | `plan.md` §8; T014 addendum |
+| GPUI Kit and GPUI Fast adoption (`gpui-kit` v0.12.0 with `gpui-fast` v0.1.20) | Rich component library (M3 compatible) and retained-mode CPU reduction (73-88%) | `docs/feasibility/gpui-kit-fast-integration.md`; USER-CONFIRMED 2026-12-02 |
+| GPUI Kit Material 0.5.0 adoption with `full`, `serde`, and `gpui-fast`, excluding `embedded-symbols` | Reuses a complete GPUI-native M3 component library on GPUI Fast without replacing Kit/Fast or embedding the full icon catalog | `plan.md` §8; USER-CONFIRMED 2026-12-02; H0142 |
+| Vendored `gpui-kit-material`/`gpui-material-symbols` manifests disable their default-enabled Kit/Base features so GPUI Pre is not compiled beside GPUI Fast | Upstream 0.5.0 activates GPUI Pre through feature unification; no GPUI or Kit source is forked | H0142 |
 | Windows toolchain selection is pair-based: MinGW-w64 GCC/G++ + GDB, or MSVC + CDB/DbgEng; both complete → prefer MinGW-w64/GDB; neither → report and install nothing; explicit configuration wins and is never silently substituted | A compiler without its compatible debugger cannot deliver a debug session, so compiler-only priority would select an unusable toolchain | USER-CONFIRMED 2026-11-24; §7.2–§7.3, `plan.md` §3.3–§3.4 |
 
 ## Superseded proposals

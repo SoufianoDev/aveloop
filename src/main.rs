@@ -14,6 +14,7 @@ fn main() {
 
     gpui_kit::application().run(|cx| {
         gpui_kit::init(cx);
+        gpui_kit_material::init(cx);
         workspace::bind_keys(cx);
         theme::apply_night_owl(cx);
 

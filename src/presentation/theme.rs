@@ -1,9 +1,10 @@
 use gpui_kit::component::theme::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::App;
+use gpui_kit_material::color::Scheme;
 
 const NIGHT_OWL_THEME: &str = r##"{
   "name": "Night Owl",
-  "author": "Sarah Drasner / AveLoop",
+  "author": "SoufianoS / AveLoop",
   "themes": [
     {
       "name": "Night Owl",
@@ -95,4 +96,77 @@ pub fn apply_night_owl(cx: &mut App) {
         Theme::global_mut(cx).dark_theme = theme;
     }
     Theme::change(ThemeMode::Dark, None, cx);
+    apply_material_scheme(cx);
+}
+
+/// Night Owl projected onto Material 3 semantic roles.
+///
+/// Ink supplies the roles Night Owl does not name; the overrides below are the
+/// palette the prototype and the Component theme already use.
+fn night_owl_scheme() -> Scheme {
+    use gpui_kit_material::color::{Color, ColorRole as Role, PaletteId, Scheme};
+
+    let hex = Color::hex;
+    [
+        (Role::SURFACE_CONTAINER, 0x011627),
+        (Role::SURFACE, 0x01111d),
+        (Role::SURFACE_CONTAINER_LOW, 0x01111d),
+        (Role::SURFACE_CONTAINER_HIGH, 0x0b2942),
+        (Role::SURFACE_CONTAINER_HIGHEST, 0x123456),
+        (Role::SURFACE_DIM, 0x010e1a),
+        (Role::ON_SURFACE, 0xd6deeb),
+        (Role::ON_SURFACE_VARIANT, 0x5f7e97),
+        (Role::FAINT, 0x4b6479),
+        (Role::OUTLINE, 0x1d3b53),
+        (Role::OUTLINE_VARIANT, 0x1d3b53),
+        (Role::CARD_LINE, 0x1d3b53),
+        (Role::INSET, 0x010e1a),
+        (Role::PRIMARY, 0x7e57c2),
+        (Role::ON_PRIMARY, 0xffffff),
+        (Role::PRIMARY_CONTAINER, 0x0b2942),
+        (Role::ON_PRIMARY_CONTAINER, 0xd6deeb),
+        (Role::SECONDARY, 0x0b2942),
+        (Role::ON_SECONDARY, 0xd6deeb),
+        (Role::SECONDARY_CONTAINER, 0x0b2942),
+        (Role::ON_SECONDARY_CONTAINER, 0xd6deeb),
+        (Role::TERTIARY, 0x7fdbca),
+        (Role::ON_TERTIARY, 0x011627),
+        (Role::ERROR, 0xef5350),
+        (Role::SUCCESS, 0xaddb67),
+        (Role::WARNING, 0xffca28),
+        (Role::SELECTION, 0x0b2942),
+        (Role::READING_SELECTION, 0x7e57c2),
+    ]
+    .into_iter()
+    .fold(
+        Scheme::from_palette(PaletteId::Ink),
+        |scheme, (role, color)| scheme.with_role(role, hex(color)),
+    )
+}
+
+fn apply_material_scheme(cx: &mut App) {
+    if !gpui_kit_material::theme::init_component_theme(night_owl_scheme(), 1.0, cx) {
+        eprintln!("Material theme bridge unavailable: gpui-component is not initialized");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::night_owl_scheme;
+    use gpui_kit_material::color::{Color, ColorRole};
+
+    #[test]
+    fn night_owl_maps_onto_material_semantic_roles() {
+        let scheme = night_owl_scheme();
+
+        assert!(scheme.is_dark());
+        assert_eq!(
+            scheme.get(ColorRole::SURFACE_CONTAINER),
+            Color::hex(0x011627)
+        );
+        assert_eq!(scheme.get(ColorRole::SURFACE), Color::hex(0x01111d));
+        assert_eq!(scheme.get(ColorRole::ON_SURFACE), Color::hex(0xd6deeb));
+        assert_eq!(scheme.get(ColorRole::PRIMARY), Color::hex(0x7e57c2));
+        assert_eq!(scheme.get(ColorRole::ERROR), Color::hex(0xef5350));
+    }
 }

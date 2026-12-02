@@ -4,30 +4,41 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-11-26 (T025 bounded native editor complete; Issue #25 closed; three-OS CI green on `ba43f37`)
+- **Last updated:** 2026-12-02 (Material 3 framework migration, T056/T057, prototype UI, File menu, native dialogs implemented; tests and launch smoke green locally)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
-- **Last verified HEAD:** `ba43f37` (T025 editor integration); CI run `45835879528` green on all three OSes.
+- **Last verified HEAD:** `2e6594a` (T025 HANDOFF commit) plus the local migration commit described in H0143; CI evidence pending for that commit.
 - **`main` moved:** `origin/main` is `7953e08` (`Merge pull request #140`). It does not contain `589b7e2` or later. Integration into `main` is not authorized.
-- **Working tree:** owner edit in `src/presentation/theme.rs` (unstaged, leave alone). The T025 implementation is committed as `ba43f37`.
-- **Active task:** T026 [US1] — Tree-sitter C/C++ parsing and syntax highlighting. Not started.
-- **Current phase:** Phase 4, User Story 1. T025 is implemented and verified on three OSes; T026 is next.
-- **Overall status:** T001–T025 complete as work items; Issue #25 closed. Product CI is green on Linux x86_64, Windows x86_64, and macOS arm64 through `ba43f37`.
-- **Current objective:** T026 on the editor mounted in the T024 region. See **T025 Implementation** below for the document/editor contract.
+- **Working tree:** the migration is committed (see H0143); no unrelated owner edits remain. `.planning/` stays untracked.
+- **Active task:** T058 remains open: custom Execution Timeline and Pointer Graph components plus their component/integration tests. T056 and T057 are implemented and marked complete.
+- **Current phase:** Phase 9 Material 3 work brought forward ahead of T026 by the owner; T001–T025 remain complete as work items.
+- **Overall status:** T001–T025 complete; T056 and T057 complete; T058 integration verified, custom execution components outstanding. Local verification: 61 tests, `fmt`, `clippy -D warnings`, launch smoke.
+- **Current objective:** finish T058's AveLoop-owned execution components on the Material shell that now renders the prototype layout.
+- **Disk:** 14 GB free (94% used) after the 0.12 rebuild; `target/` was cleaned once because 2.5 GB could not hold the upgrade.
 - **Budget separation (USER-CONFIRMED):** visualization budgets govern what is displayed and never delete, alter, or truncate recorded data or relabel a complete recording; recording budgets govern what is captured and retained, are resolved by a declared stop/pause/continue policy, identify the recorded interval and missing observations, and distinguish an intentional stop from an interrupted recording. Neither may be reported as the other. `spec.md` §6.6, FR-096–FR-099; `plan.md` §4.5, §4.7, §4.9 + the §4 flowchart; `tasks.md` T038, T047, T050, T072.
 - **Runtime-visualization architecture (USER-CONFIRMED):** now recorded in `spec.md` §1.3, §2.1 E, §2.2 items 14–15, §6.1, §6.5, US-06, FR-093–FR-098; `plan.md` §4 (observation → normalization → history → shared visualization engine); `tasks.md` T036/T037/T038/T044/T046/T047/T050 revised plus new T072. No engine code was written and no task was marked complete on documentation grounds.
 
 ## Immediate Next Action
 
-**T026 [US1] — integrate Tree-sitter C/C++ parsing and syntax highlighting** in the editor T025
-mounted. The editing engine is `gpui-kit` 0.10.0 `component::input::{Editor, EditorState}`; its
-`language(...)` hook plus the `gpui-component` tree-sitter feature are the integration point.
+**Coordinated framework migration (USER-CONFIRMED 2026-12-02), then the prototype UI.**
 
-Boundaries for that pass: enable the grammars through the pinned stack instead of adding a second
-parser framework; do not bind buffers to source revisions or compute trace staleness (T027); do not
-open a real workspace/project from the UI (T028 verifies that workflow, and discovery stays behind
-the `ProjectSource` port).
+Order authorized by the owner:
+
+1. Upgrade the toolchain to Rust 1.100.1 (required by `gpui-kit-material` 0.5.0).
+2. Move the framework baseline to `gpui-kit` 0.12.0 / `gpui-base` 0.12.0 / `gpui-fast` 0.1.20 and add
+   `gpui-kit-material = "=0.5.0"` (`default-features = false`). Resolve the GPUI Pre activation that
+   `gpui-kit-material` 0.5.0 causes through its default-enabled `gpui-kit`/`gpui-base` dependencies
+   before building. No duplicate `gpui-fast`.
+3. Build, run the existing tests (T025 editor regression included), and use CI for Linux, Windows and
+   macOS evidence.
+4. Bring T056–T058 forward: semantic tokens, Material primitives, library integration. T059–T060 stay
+   later.
+5. Then implement the pending owner UI request: mirror `prototype/index.html` and add the top-bar
+   **File** menu (Open File / Save / Save As) whose Open File uses the operating system chooser.
+
+Do not delete `target/` unless the disk check shows cleanup is required; the owner does not accept
+pre-emptive cache deletion as a dependency requirement.
 
 **2026-11-26 — AGENT-PROPOSED (not user-confirmed):** T025 added Open/Save As through the house
 `WindowExt::open_dialog` path prompt because the pinned stack has no native file dialog.
@@ -1626,6 +1637,51 @@ Entries H0001–H0099 record the project and review sessions. Entry timestamps a
   - Not staged: `src/presentation/theme.rs` (owner's edit), `.planning/`.
   - Disk: 8.5 GB free after the build (97% used); nothing deleted.
   - Next action: T026 Tree-sitter C/C++ parsing and syntax highlighting.
+
+- [H0143] [2026-12-02] [CODE] Framework migration, Material 3 theme, and prototype shell landed.
+  - **Toolchain:** stable updated 1.96.0 → 1.100.1 (`rustc 1.100.1`). `cargo clean` removed 38.5 GiB because 2.5 GB free could not hold the upgrade; disk is now 14 GB free (94% used).
+  - **Dependencies:** `gpui-kit` 0.12.0 (`default-features = false`, `["gpui-fast","component","assets","x11"]`), `gpui-kit-material = "=0.5.0"` (`default-features = false`, `["full","serde","gpui-fast"]`), dev-dep `gpui-kit` 0.12.0 + `test-support`.
+  - **Feature deviation (VERIFIED-FACT):** `["full","serde"]` alone is insufficient on Fast; material gates real code on its own `gpui-fast` feature, so it is enabled. This supersedes the owner's initial feature list for a functional reason, not a preference.
+  - **GPUI Pre resolution:** upstream `gpui-kit-material` 0.5.0 and `gpui-material-symbols` 0.4.0 declare `gpui-kit`/`gpui-base` with default features, which unifies `gpui-pre` into the graph. Both are vendored under `vendor/` with only those dependency lines changed to `default-features = false`, wired through `[patch.crates-io]`. No GPUI/Kit source is forked. `cargo tree` now shows no `gpui-pre`, one `gpui-fast 0.1.20`, and no `gpui-kit` `default` feature.
+  - **T056:** `src/presentation/theme.rs` keeps the Night Owl Component theme (owner attribution `SoufianoS / AveLoop` preserved) and maps the palette onto `Scheme::from_palette(PaletteId::Ink).with_role(...)`, initialized with `theme::init_component_theme(..., 1.0, cx)` after `gpui_kit_material::init(cx)`. Unit test asserts the mapped roles.
+  - **T057:** the shell uses upstream `MaterialButton`, `MaterialMenu`/`MaterialMenuItem`/`MenuPopup`, `MaterialSlider` + `SliderState`, and the Material theme bridge; AveLoop-specific chrome stays local.
+  - **UI:** `src/presentation/workspace.rs` now mirrors `prototype/index.html`: 48 px top bar with Run / Edit code / Reset demo, editor region with file tab and dirty dot, Stack & memory region, tabbed inspector, transport with Material slider, console, status bar. A top-bar **File** menu offers Open File… / Save / Save As….
+  - **Native dialogs (VERIFIED-FACT):** `cx.prompt_for_paths` and `cx.prompt_for_new_path` are used directly; no `rfd` or other dependency. macOS uses `NSOpenPanel`/`NSSavePanel`, Windows `IFileDialog`, Linux the `ashpd` portal. Dialog errors surface in the status bar.
+  - **Tests:** 61 pass (`cargo test --lib --tests`), including the new theme-role test and a native-save-prompt assertion. `cargo fmt --all -- --check` and `cargo clippy --lib --tests -- -D warnings` are clean.
+  - **Launch smoke:** `timeout 8 ./target/debug/aveloop` exited 124 (window stayed open, no panic, no theme-bridge warning).
+  - **T058 partial:** framework integration is verified, but the custom Execution Timeline and Pointer Graph components and their tests are not implemented. T058 stays open; tasks.md T056/T057 are marked complete and T058 is unchanged.
+  - **Known limit:** `embedded-symbols` is off, so Material icon assets are absent; the shell uses text labels and does not depend on icon glyphs.
+
+- [H0142] [2026-12-02] [DECISION] Coordinated Material 3 framework migration authorized.
+  - **USER-CONFIRMED:** adopt `gpui-kit-material` now instead of delaying to Phase 9; pin `=0.5.0`
+    with `default-features = false`; move `gpui-kit`/`gpui-base` to 0.12.0; preserve `gpui-fast`
+    as the rendering backend at 0.1.20; upgrade the toolchain to Rust 1.100.1; audit the resolved
+    graph for a duplicate `gpui-fast` and for unintended GPUI Pre activation; run the existing tests
+    and three-OS CI; bring T056–T058 forward; keep T059–T060 later.
+  - Owner also declined pre-emptive deletion of `target/`: check disk first and clean only if the
+    upgrade requires it.
+  - **VERIFIED-FACT (crates.io + `cargo tree` probe):** latest compatible set is `gpui-kit` 0.12.0,
+    `gpui-base` 0.12.0, `gpui-fast` 0.1.20, `gpui-kit-material` 0.5.0 (Rust 1.100), and
+    `gpui-material-symbols` 0.4.0. `gpui-kit` 0.12.0 pins `gpui-fast =0.1.20`, so no duplicate.
+  - **VERIFIED-FACT (blocker):** `gpui-kit-material` 0.5.0 declares `gpui-kit = "0.12.0"` and
+    `gpui-base = "0.12.0"` with default features. `gpui-kit` default includes `gpui-pre` and
+    `gpui-base` default is `["gpui-pre"]`, so a probe resolution activates GPUI Pre 0.3.15 beside
+    GPUI Fast even with app-side `default-features = false`. All layers prefer `gpui-fast` when both
+    features are on, so this is build weight, not a backend type conflict, but it must be removed.
+  - **VERIFIED-FACT:** material source gates real code on its own `gpui-fast` feature
+    (`src/shapes/element.rs`, `src/components/roving.rs`, `src/components/mod.rs`), so
+    `["full", "serde"]` alone is not sufficient on a Fast build. `gpui-fast` must be enabled too.
+  - **VERIFIED-FACT:** native file chooser needs no new crate. `gpui::App::prompt_for_paths`
+    (`PathPromptOptions`) is implemented by `gpui-fast` on all three targets: macOS `NSOpenPanel`,
+    Windows `IFileDialog`, Linux `ashpd`/`org.freedesktop.portal.FileChooser`. Cancel yields
+    `Ok(None)`; a missing Linux portal yields an error string.
+  - **RESOLUTION (AGENT-PROPOSED, pending owner confirmation if they object):** vendor
+    `gpui-kit-material` 0.5.0 under `vendor/gpui-kit-material/` with only its two dependency lines
+    changed to `default-features = false`, wired through `[patch.crates-io]`, so GPUI Pre is never
+    compiled. No GPUI or `gpui-kit` source is forked. Remove the patch when upstream stops enabling
+    Kit defaults.
+  - Toolchain and dependency download plus the rebuild require disk; `target/` is 33 GB and the
+    volume has 2.5 GB free, so cleanup is required before the upgrade.
 
 - [H0141] [2026-11-26] [CI] T025 verified on three operating systems.
   - Run `45835879528`, head `ba43f37`, workflow `CI`, conclusion `success`; jobs `success` on Linux x86_64, Windows x86_64, and macOS arm64, each running `cargo fmt --all -- --check`, `cargo clippy --lib --tests -- -D warnings`, `cargo build --lib --bin aveloop`, `cargo test --lib --tests`.

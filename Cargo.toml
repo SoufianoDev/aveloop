@@ -7,8 +7,9 @@ license = "Apache-2.0"
 description = "Native cross-platform C/C++ development environment built with Rust and GPUI"
 
 [dependencies]
-# UI Framework & Primitives: GPUI Kit backed by GPUI Fast
-gpui-kit = { version = "0.10.0", features = ["gpui-fast", "component", "assets"] }
+# UI Framework & Primitives: GPUI Kit backed by GPUI Fast, Material 3 components
+gpui-kit = { version = "0.12.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
+gpui-kit-material = { version = "=0.5.0", default-features = false, features = ["full", "serde", "gpui-fast"] }
 
 # Data & Utilities
 serde = { version = "1.0", features = ["derive"] }
@@ -37,4 +38,11 @@ name = "t016_verify"
 path = "verification/T016/t016_verify.rs"
 
 [dev-dependencies]
-gpui-kit = { version = "0.10.0", features = ["gpui-fast", "test-support"] }
+gpui-kit = { version = "0.12.0", default-features = false, features = ["gpui-fast", "test-support"] }
+
+# Upstream gpui-kit-material 0.5.0 and gpui-material-symbols 0.4.0 enable gpui-kit/gpui-base
+# default features, which compiles GPUI Pre beside GPUI Fast. The vendored copies only turn those
+# defaults off; no source changed.
+[patch.crates-io]
+gpui-kit-material = { path = "vendor/gpui-kit-material" }
+gpui-material-symbols = { path = "vendor/gpui-material-symbols" }
