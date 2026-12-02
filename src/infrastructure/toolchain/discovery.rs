@@ -55,6 +55,11 @@ impl Overrides {
 }
 
 /// The platform default order. `cc`/`c++` come first so the alias is resolved before use.
+///
+/// On macOS `clang` is Apple's `/usr/bin` shim: it resolves the active Xcode or Command Line
+/// Tools toolchain and supplies the SDK sysroot. The toolchain binary that `xcrun --find`
+/// reports must not be invoked directly, because without the shim's sysroot flags the standard
+/// C++ headers are not found.
 pub fn candidates(language: Language, platform: Platform) -> Vec<&'static str> {
     match (platform, language) {
         (Platform::Linux, Language::C) => vec!["cc", "gcc"],
@@ -122,15 +127,6 @@ fn discover_language(
         return;
     }
 
-    if platform == Platform::MacOs {
-        if let Some(path) = xcrun_find(language) {
-            if let Ok(compiler) = probe(&path, language) {
-                toolchain.compilers.push(compiler);
-                return;
-            }
-        }
-    }
-
     for candidate in candidates(language, platform) {
         match probe(Path::new(candidate), language) {
             Ok(compiler) => {
@@ -183,19 +179,6 @@ fn probe(candidate: &Path, language: Language) -> Result<Compiler, String> {
         version,
         target,
     })
-}
-
-fn xcrun_find(language: Language) -> Option<PathBuf> {
-    let name = match language {
-        Language::C => "clang",
-        Language::Cxx => "clang++",
-    };
-    let output = Command::new("xcrun").args(["--find", name]).output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    (!path.is_empty()).then(|| PathBuf::from(path))
 }
 
 fn run(executable: &Path, args: &[&str]) -> Result<String, String> {
