@@ -109,6 +109,11 @@ impl<R: BufRead, W: Write> Transport<R, W> {
         (self.reader, self.writer)
     }
 
+    /// The sequence number of the most recent request, or 0 when none was sent.
+    pub fn last_request_seq(&self) -> i64 {
+        self.next_seq - 1
+    }
+
     pub fn read(&mut self) -> Result<Incoming, DapError> {
         if let Some(message) = self.pending.pop_front() {
             return Ok(message);

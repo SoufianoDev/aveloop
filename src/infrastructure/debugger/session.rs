@@ -139,28 +139,45 @@ impl Session {
         &self.capabilities
     }
 
+    /// The sequence number of the most recent request, for observation provenance.
+    pub fn last_request(&self) -> Option<i64> {
+        let sequence = self.transport.last_request_seq();
+        (sequence > 0).then_some(sequence)
+    }
+
     /// The first stop or termination after configuration. Output events are ignored here; the
     /// capture task consumes them.
     pub fn wait_for_stop(&mut self) -> Result<Stop, DapError> {
+        self.read_until_stop(|_, _| {})
+    }
+
+    /// Reads until the program stops or terminates, handing every event to `on_event` first.
+    pub(super) fn read_until_stop(
+        &mut self,
+        mut on_event: impl FnMut(&str, &Value),
+    ) -> Result<Stop, DapError> {
         loop {
             match self.transport.read()? {
-                Incoming::Event { event, body } => match event.as_str() {
-                    "stopped" => {
-                        return Ok(Stop::Stopped {
-                            reason: body
-                                .get("reason")
-                                .and_then(Value::as_str)
-                                .unwrap_or("unknown")
-                                .to_string(),
-                            thread_id: body
-                                .get("threadId")
-                                .and_then(Value::as_i64)
-                                .unwrap_or_default(),
-                        })
+                Incoming::Event { event, body } => {
+                    on_event(&event, &body);
+                    match event.as_str() {
+                        "stopped" => {
+                            return Ok(Stop::Stopped {
+                                reason: body
+                                    .get("reason")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("unknown")
+                                    .to_string(),
+                                thread_id: body
+                                    .get("threadId")
+                                    .and_then(Value::as_i64)
+                                    .unwrap_or_default(),
+                            })
+                        }
+                        "terminated" | "exited" => return Ok(Stop::Terminated),
+                        _ => continue,
                     }
-                    "terminated" | "exited" => return Ok(Stop::Terminated),
-                    _ => continue,
-                },
+                }
                 Incoming::Response {
                     request_seq,
                     success,

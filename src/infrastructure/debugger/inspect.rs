@@ -33,7 +33,7 @@ pub enum Step {
 }
 
 impl Step {
-    fn command(self) -> &'static str {
+    pub(crate) fn command(self) -> &'static str {
         match self {
             Self::Continue => "continue",
             Self::Next => "next",
