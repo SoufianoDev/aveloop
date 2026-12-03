@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 use super::adapter::Adapter;
 use super::dap::{DapError, Incoming, Transport};
 
-/// What to launch. Breakpoints and stepping arrive with the next task; this is the lifecycle.
+/// What to launch. Breakpoints are set between `launch` and `configure`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LaunchRequest {
     pub program: PathBuf,
@@ -36,7 +36,7 @@ impl LaunchRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stop {
-    Stopped { reason: String },
+    Stopped { reason: String, thread_id: i64 },
     Terminated,
 }
 
@@ -76,13 +76,14 @@ impl Capabilities {
 /// A live adapter process and the negotiated session in front of it.
 pub struct Session {
     child: Child,
-    transport: Transport<BufReader<ChildStdout>, ChildStdin>,
+    pub(super) transport: Transport<BufReader<ChildStdout>, ChildStdin>,
     capabilities: Capabilities,
     launch_seq: i64,
 }
 
 impl Session {
-    pub fn start(adapter: &Adapter, launch: &LaunchRequest) -> Result<Self, DapError> {
+    /// Spawns the adapter and negotiates capabilities.
+    pub fn open(adapter: &Adapter) -> Result<Self, DapError> {
         let mut child = adapter.spawn()?;
         let stdout = child.stdout.take().ok_or_else(|| DapError::Unavailable {
             reason: "the debug adapter has no standard output".to_string(),
@@ -104,20 +105,33 @@ impl Session {
                 "supportsRunInTerminalRequest": false,
             })),
         )?;
-        let capabilities = Capabilities::new(body);
-
-        let mut session = Self {
+        Ok(Self {
             child,
             transport,
-            capabilities,
+            capabilities: Capabilities::new(body),
             launch_seq: 0,
-        };
-        // GDB answers `launch` only after `configurationDone`, so its response is collected later
-        // instead of waited for. `wait_for_stop` reports a rejection if one arrives.
-        session.launch_seq = session.transport.send("launch", Some(launch.arguments()))?;
-        if session.capabilities.configuration_done() {
-            session.transport.call("configurationDone", None)?;
+        })
+    }
+
+    /// GDB answers `launch` only after `configurationDone`, so its response is collected later
+    /// instead of waited for. `wait_for_stop` reports a rejection if one arrives.
+    pub fn launch(&mut self, launch: &LaunchRequest) -> Result<(), DapError> {
+        self.launch_seq = self.transport.send("launch", Some(launch.arguments()))?;
+        Ok(())
+    }
+
+    /// Ends configuration, which starts the debuggee.
+    pub fn configure(&mut self) -> Result<(), DapError> {
+        if self.capabilities.configuration_done() {
+            self.transport.call("configurationDone", None)?;
         }
+        Ok(())
+    }
+
+    pub fn start(adapter: &Adapter, launch: &LaunchRequest) -> Result<Self, DapError> {
+        let mut session = Self::open(adapter)?;
+        session.launch(launch)?;
+        session.configure()?;
         Ok(session)
     }
 
@@ -138,6 +152,10 @@ impl Session {
                                 .and_then(Value::as_str)
                                 .unwrap_or("unknown")
                                 .to_string(),
+                            thread_id: body
+                                .get("threadId")
+                                .and_then(Value::as_i64)
+                                .unwrap_or_default(),
                         })
                     }
                     "terminated" | "exited" => return Ok(Stop::Terminated),

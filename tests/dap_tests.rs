@@ -221,7 +221,7 @@ fn a_real_adapter_initializes_launches_and_terminates() {
     );
 
     match session.wait_for_stop().expect("a stop or termination") {
-        Stop::Stopped { reason } => assert!(!reason.is_empty()),
+        Stop::Stopped { reason, .. } => assert!(!reason.is_empty()),
         Stop::Terminated => {
             eprintln!("the adapter ran to completion instead of stopping on entry");
         }
