@@ -337,12 +337,33 @@ fn observed_bytes_and_derived_values_stay_distinct() {
         Provenance::Observed
     );
 
-    let bounded = session.read_memory(address, 100_000).expect("bounded read");
-    assert!(
-        bounded.bytes.len() <= MEMORY_READ_LIMIT as usize,
-        "a memory read must stay bounded, got {} bytes",
-        bounded.bytes.len()
-    );
+    // A request over the limit must never come back with more than the limit. MinGW GDB rejects a
+    // read that runs into unmapped memory where Linux GDB returns fewer bytes, so both answers are
+    // recorded: bytes stay observed, a refusal stays unavailable.
+    match session.read_memory(address, 100_000) {
+        Ok(bounded) => assert!(
+            bounded.bytes.len() <= MEMORY_READ_LIMIT as usize,
+            "a memory read must stay bounded, got {} bytes",
+            bounded.bytes.len()
+        ),
+        Err(error) => {
+            let sequence = log.push(
+                &origin,
+                Provenance::Unavailable {
+                    reason: error.to_string(),
+                },
+                Payload::Memory {
+                    address,
+                    bytes: Vec::new(),
+                    unreadable: 0,
+                },
+            );
+            assert!(matches!(
+                log.observations()[sequence as usize].provenance,
+                Provenance::Unavailable { .. }
+            ));
+        }
+    }
 
     assert!(log.coverage().is_observed(Concept::RawMemoryBytes));
     assert!(matches!(

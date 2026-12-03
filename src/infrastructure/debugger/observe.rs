@@ -17,8 +17,9 @@ pub const MEMORY_READ_LIMIT: u32 = 4096;
 pub struct MemoryRead {
     pub address: u64,
     pub bytes: Vec<u8>,
-    /// Bytes the adapter reported as unreadable. GDB omits this and returns zeros for an address it
-    /// cannot read, so zero here is not proof that the read succeeded.
+    /// Bytes the adapter reported as unreadable. GDB does not use this consistently: on Linux an
+    /// unreadable address returns zeros with success, while MinGW rejects the whole request. Neither
+    /// answer proves the address is valid.
     pub unreadable: usize,
 }
 
@@ -62,7 +63,7 @@ impl ObservationAdapter for CLanguageAdapter {
             (
                 Concept::PointerValidity,
                 Coverage::Unavailable(
-                    "a read of a stale address returns bytes instead of failing, so a value proves \
+                    "a read of a stale address can return zeros without failing, so a value proves \
                      nothing about validity",
                 ),
             ),

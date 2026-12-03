@@ -4,7 +4,7 @@ Canonical continuity record for every agent working on this repository. Read thi
 
 ## Current State
 
-- **Last updated:** 2026-12-03 (T036 closed after three-OS verification; T037 observation capture implemented, awaiting the three-OS leg)
+- **Last updated:** 2026-12-03 (T036 closed after three-OS verification; T037 observation capture implemented, Windows corrected, awaiting the rerun)
 - **Repository:** `SoufianoDev/aveloop` (`https://github.com/SoufianoDev/aveloop.git`)
 - **Project root:** `/home/soufiano/SoufianoDev/AveLoop`
 - **Active branch:** `dev` tracking `origin/feat/gpui-kit-fast`.
@@ -753,9 +753,9 @@ URLs: `https://github.com/SoufianoDev/aveloop/issues/<n>`.
 | T037 ordered capture | PASS on Linux — a real session records GDB's breakpoint notifications and the stop before the continuation, then both program lines and the exit status; sequences are contiguous and every observation carries session, build, and request provenance | H0171 |
 | T037 observed versus derived | PASS on Linux — `readMemory` of a live pointer returns the bytes `[42, 0, 0, 0]` recorded as `Observed`; `derive_scalar` records `Scalar { value: 42 }` as `Derived` with the rule and the input sequence number | H0171 |
 | T037 declared coverage | PASS — the C adapter declares 16 concepts; globals, output attribution, stream attribution, pointer validity, lifetime, ownership, aliasing, and dangling pointers are `Unavailable` with a reason, and typed values are `Derived` | H0171 |
-| T037 bounded memory read | PASS on Linux — a 100 000-byte request is clamped to `MEMORY_READ_LIMIT` and returns at most 4096 bytes; a read of a stale address still returns zeros, which is why validity stays unavailable | H0171 |
+| T037 bounded memory read | PASS on Linux, corrected for Windows — a 100 000-byte request is clamped to `MEMORY_READ_LIMIT`. Linux GDB returns at most 4096 bytes; MinGW GDB rejects a read that runs into unmapped memory through `DapError::Rejected`, which the test records as an `Unavailable` observation. Neither answer proves the address is valid | H0171, H0172 |
 | T037 formatting, lint, build, tests | PASS — `fmt`, `clippy -D warnings`, 143 tests (+12) locally | H0171 |
-| T037 three-OS verification | PENDING — the two real-session tests skip only when the host has no compiler or no usable adapter | H0171 |
+| T037 three-OS verification | PENDING on the rerun — the two real-session tests skip only when the host has no compiler or no usable adapter. The first run failed on Windows only, on the over-limit read | H0172 |
 | T034 real C17 and C++20 builds | PASS on all three platforms — `a_real_c17_build_produces_a_runnable_binary` and `the_constructed_command_really_compiles_a_mixed_c17_cxx20_program` now run on every platform; Windows only finds a compiler once the MSVC step has run | H0163 |
 | T034 real failed build | PASS — `a_real_compile_error_is_a_build_failure_with_a_located_diagnostic`: the compiler's own error became `Phase::Build` with a `main.c:1` location and no executable was left behind, on all three platforms | H0163, H0166 |
 | T034 three-OS verification | PASS — CI run `46979551995` at `1473211`: Linux, Windows, and macOS all `success` with 118 tests. The earlier run `46959282194` proved Linux and Windows but could not get a macOS runner (H0165); the same committed tests passed unchanged once one was assigned | H0163, H0164, H0165, H0166 |
@@ -2070,3 +2070,10 @@ If this file conflicts with verified repository evidence, the repository wins. C
   - Not implemented, because no adapter observation supports them: global variables (no global scope over DAP without an expression evaluator), stream separation, and any inference about allocation.
   - Local result: 143 tests (+12: 5 domain unit tests, 5 adapter/decoder unit tests, 2 real-session tests). The real-session tests cover an ordered capture with exit status and a memory read whose typed value stays derived.
   - Next action: watch the three-OS run, then close T037 with the evidence comment.
+
+- [H0172] [2026-12-03] [VERIFIED] T037 Windows correction: MinGW GDB rejects an over-limit memory read.
+  - CI run `47010275805` at `4903ed6`: Linux and macOS `success`, Windows `failure` — `observed_bytes_and_derived_values_stay_distinct` panicked at the bounded read with `Rejected { command: "readMemory", message: "Cannot access memory at address 0x600000" }`.
+  - Verified fact: the answer to an unreadable address is not uniform. Linux GDB 16.2 returns zeros (or fewer bytes) with `success: true`; MinGW GDB 16.2 rejects the whole request. Neither answer proves the address is valid, so `PointerValidity` stays `Unavailable` on both.
+  - Fix: the test now records a rejected read as an `Unavailable` observation with the adapter's message instead of failing, and asserts the bound only when bytes come back. The `MemoryRead::unreadable` doc comment and the `PointerValidity` coverage reason say that the platform answer differs, so no comment claims zeros are guaranteed.
+  - Lesson: the first local-only run could not see this, because the failing behaviour is Windows-specific. The observation log's own `Unavailable` class is what makes the difference recordable instead of fatal.
+  - Next action: watch the rerun of the three-OS leg.
